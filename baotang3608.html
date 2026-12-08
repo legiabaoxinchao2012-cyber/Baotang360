@@ -1,0 +1,2948 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bảo Tàng Văn Học & Lịch Sử Đồng Nai 3D (360°)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Merriweather:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            font-family: 'Be Vietnam Pro', sans-serif; background-color: #140c08;
+            user-select: none; -webkit-user-select: none;
+        }
+        .font-literary { font-family: 'Merriweather', serif; }
+        #canvas-container { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; cursor: grab; }
+        #canvas-container:active { cursor: grabbing; }
+        .heritage-panel {
+            background: rgba(24, 15, 11, 0.86);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(217, 179, 108, 0.34);
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.52);
+        }
+        .heritage-btn {
+            background: rgba(255, 248, 235, 0.08);
+            border: 1px solid rgba(217, 179, 108, 0.24);
+            transition: all 0.2s ease;
+        }
+        .heritage-btn:hover { background: rgba(217, 179, 108, 0.22); border-color: rgba(245, 158, 11, 0.6); }
+        .heritage-btn.active { background: rgba(180, 83, 9, 0.48); border-color: rgba(251, 191, 36, 0.9); color: #fde68a; }
+        .select-card {
+            background: rgba(34, 20, 14, 0.85);
+            border: 1.5px solid rgba(217, 179, 108, 0.28);
+            transition: all 0.25s ease;
+        }
+        .select-card:hover { border-color: rgba(251, 191, 36, 0.7); background: rgba(56, 30, 18, 0.92); }
+        .select-card.selected {
+            border-color: #fbbf24;
+            background: linear-gradient(135deg, rgba(153, 27, 27, 0.78), rgba(146, 64, 14, 0.78));
+            box-shadow: 0 0 22px rgba(245, 158, 11, 0.32);
+        }
+        .select-card.selected-teal {
+            border-color: #2dd4bf;
+            background: linear-gradient(135deg, rgba(15, 118, 110, 0.82), rgba(17, 94, 89, 0.82));
+            box-shadow: 0 0 22px rgba(45, 212, 191, 0.3);
+        }
+        #joystick-zone {
+            position: fixed; bottom: 24px; left: 24px; width: 110px; height: 110px;
+            border-radius: 50%; background: rgba(24, 15, 11, 0.6);
+            border: 2px solid rgba(251, 191, 36, 0.4); backdrop-filter: blur(6px);
+            z-index: 30; touch-action: none; display: none;
+        }
+        #joystick-knob {
+            position: absolute; top: 50%; left: 50%; width: 42px; height: 42px;
+            margin-top: -21px; margin-left: -21px; border-radius: 50%;
+            background: rgba(245, 158, 11, 0.9); box-shadow: 0 0 14px rgba(245, 158, 11, 0.55); pointer-events: none;
+        }
+        @media (pointer: coarse), (max-width: 768px) {
+            #joystick-zone { display: block; }
+            #mobile-jump-btn { display: flex !important; }
+        }
+        .literary-scroll::-webkit-scrollbar { width: 6px; }
+        .literary-scroll::-webkit-scrollbar-thumb { background: rgba(180, 83, 9, 0.45); border-radius: 4px; }
+    </style>
+</head>
+<body class="text-amber-50">
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Màn hình chờ -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#140c08] transition-opacity duration-500">
+        <div class="w-14 h-14 border-4 border-amber-400/20 border-t-amber-400 rounded-full animate-spin mb-4"></div>
+        <h2 class="font-literary text-lg sm:text-xl font-bold text-amber-200 tracking-wide">Đang kiến tạo Bảo Tàng Đồng Nai 3D...</h2>
+        <p class="text-xs text-amber-100/65 mt-1.5">Đang tải ảnh tư liệu tác giả, hiện vật lồng kính, Sa bàn &amp; Hướng dẫn viên 3D</p>
+    </div>
+
+    <!-- MÀN HÌNH CHỌN NHÂN VẬT & HÌNH THỨC THAM QUAN -->
+    <div id="character-select-screen" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-5 overflow-y-auto">
+        <div class="text-center mt-1 pointer-events-auto max-w-3xl mx-auto heritage-panel rounded-3xl px-5 py-3.5">
+            <p class="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-amber-400 font-semibold">
+                Văn Hiến Trấn Biên • Đất &amp; Người Đồng Nai
+            </p>
+            <h1 class="font-literary text-lg sm:text-2xl font-bold text-amber-50 mt-0.5">
+                Bảo Tàng Văn Học &amp; Lịch Sử Đồng Nai 3D
+            </h1>
+            <p class="text-[11px] sm:text-xs text-amber-100/75 mt-1">
+                Chọn trang phục <strong>Áo dài Đỏ Sao Vàng</strong> và hình thức tham quan phù hợp với bạn
+            </p>
+        </div>
+
+        <div class="pointer-events-auto max-w-3xl w-full mx-auto heritage-panel rounded-3xl p-4 sm:p-5 mb-1 space-y-3.5">
+            <!-- Bước 1: Chọn trang phục -->
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-amber-300/90 mb-2">1. Chọn trang phục nhân vật:</p>
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3">
+                    <button type="button" id="opt-male" onclick="previewGenderInScene('male')" class="select-card selected rounded-2xl p-2.5 sm:p-3.5 text-left flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-red-700/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-lg">👨</div>
+                        <div>
+                            <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Mẫu Nam</div>
+                            <div class="text-[10px] sm:text-[11px] text-amber-100/70">Áo dài đỏ sao vàng, quần trắng</div>
+                        </div>
+                    </button>
+
+                    <button type="button" id="opt-female" onclick="previewGenderInScene('female')" class="select-card rounded-2xl p-2.5 sm:p-3.5 text-left flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-red-700/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-lg">👩</div>
+                        <div>
+                            <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Mẫu Nữ</div>
+                            <div class="text-[10px] sm:text-[11px] text-amber-100/70">Áo dài đỏ sao vàng, nón lá sao trắng</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bước 2: Chọn tham quan có HDV hoặc Tự tham quan -->
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-teal-300/90 mb-2">2. Chọn hình thức tham quan:</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                    <button type="button" id="mode-guided" onclick="selectEntryTourMode('guided')" class="select-card selected-teal rounded-2xl p-3 text-left flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-teal-700/85 border border-teal-300/50 flex items-center justify-center shrink-0 text-lg">🎙️</div>
+                        <div>
+                            <div class="font-literary font-bold text-xs sm:text-sm text-teal-100 flex items-center gap-1.5">
+                                Đi cùng Hướng dẫn viên
+                                <span class="text-[9px] px-1.5 py-0.5 rounded bg-teal-400/20 text-teal-200 border border-teal-400/30">Khuyên dùng</span>
+                            </div>
+                            <div class="text-[10px] sm:text-[11px] text-amber-100/75 leading-snug mt-0.5">
+                                Cô HDV dẫn đi từng trạm: Sa bàn → 6 Lồng kính → Toàn bộ Tranh tường, thuyết minh chi tiết &amp; chỉ cách xem.
+                            </div>
+                        </div>
+                    </button>
+
+                    <button type="button" id="mode-free" onclick="selectEntryTourMode('free')" class="select-card rounded-2xl p-3 text-left flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-amber-800/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-lg">🧭</div>
+                        <div>
+                            <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Tự do tham quan 360°</div>
+                            <div class="text-[10px] sm:text-[11px] text-amber-100/75 leading-snug mt-0.5">
+                                Tự do dạo bước khám phá bảo tàng theo ý thích và nhấn phím [E] tại hiện vật bất kỳ.
+                            </div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" onclick="enterMuseum()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-700 via-amber-700 to-teal-700 hover:from-red-600 hover:to-teal-600 text-white font-semibold text-sm sm:text-base shadow-xl border border-amber-300/35 transition-all active:scale-[0.99]">
+                Bước vào Bảo Tàng Văn Học Đồng Nai →
+            </button>
+        </div>
+    </div>
+
+    <!-- HUD TRONG BẢO TÀNG -->
+    <div id="museum-hud" class="hidden fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2.5 pointer-events-none">
+        <div class="heritage-panel rounded-2xl px-3.5 py-2 pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-700 to-amber-600 flex items-center justify-center shadow border border-amber-300/30">
+                <span class="text-amber-200 font-literary font-bold text-sm">ĐN</span>
+            </div>
+            <div>
+                <h1 class="font-literary font-bold text-xs sm:text-sm text-amber-100 tracking-wide">BẢO TÀNG VĂN HỌC ĐỒNG NAI</h1>
+                <p id="current-zone-label" class="text-[11px] text-amber-300/85 mt-0.5">Sảnh Văn Hiến Trấn Biên</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button type="button" onclick="toggleGuidedTourFromHud()" id="btn-toggle-guide" class="heritage-panel heritage-btn px-3 py-2 rounded-2xl text-xs font-semibold text-teal-200 border-teal-400/40">
+                🎙️ <span id="btn-guide-label">Gọi Hướng dẫn viên</span>
+            </button>
+
+            <div class="heritage-panel rounded-2xl p-1 flex items-center gap-1">
+                <button type="button" onclick="setLightingMode('day')" id="btn-light-day" class="heritage-btn active px-2.5 py-1.5 rounded-xl text-xs font-medium" title="Ban ngày">☀️ <span class="hidden md:inline">Ban ngày</span></button>
+                <button type="button" onclick="setLightingMode('sunset')" id="btn-light-sunset" class="heritage-btn px-2.5 py-1.5 rounded-xl text-xs font-medium" title="Hoàng hôn">🌅 <span class="hidden md:inline">Hoàng hôn</span></button>
+                <button type="button" onclick="setLightingMode('night')" id="btn-light-night" class="heritage-btn px-2.5 py-1.5 rounded-xl text-xs font-medium" title="Đêm đèn lồng">🏮 <span class="hidden md:inline">Đêm đèn lồng</span></button>
+            </div>
+
+            <button type="button" onclick="toggleCameraView()" id="btn-cam-mode" class="heritage-panel heritage-btn px-3 py-2 rounded-2xl text-xs font-medium">
+                <span id="cam-mode-text">Góc nhìn thứ 3</span>
+            </button>
+
+            <button type="button" onclick="openCharacterSwitcher()" class="heritage-panel heritage-btn px-3 py-2 rounded-2xl text-xs font-medium text-amber-200">
+                Đổi Áo Dài
+            </button>
+        </div>
+    </div>
+
+    <!-- HỘP THOẠI HƯỚNG DẪN VIÊN DU LỊCH 3D -->
+    <div id="tour-guide-panel" class="hidden fixed bottom-3 left-3 right-3 sm:left-4 sm:right-auto sm:w-[460px] z-30 heritage-panel rounded-3xl p-4 border-teal-400/50">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 border border-teal-300/50 flex items-center justify-center text-lg shadow shrink-0">
+                    👩‍💼
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-literary font-bold text-xs sm:text-sm text-teal-200">HDV Mai Anh</span>
+                        <span id="guide-station-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-200 border border-teal-400/35">
+                            Trạm 1 / 22
+                        </span>
+                        <span id="guide-status-pill" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200">
+                            Đang giới thiệu
+                        </span>
+                    </div>
+                    <h3 id="guide-station-title" class="font-literary font-bold text-xs sm:text-sm text-amber-100 mt-0.5">
+                        Đón khách &amp; Giới thiệu lộ trình
+                    </h3>
+                </div>
+            </div>
+            <button type="button" onclick="stopGuidedTour()" class="text-[11px] px-2.5 py-1 rounded-xl bg-white/10 hover:bg-red-700/60 text-amber-100/80 transition" title="Chuyển sang tự tham quan">
+                Tự đi ✕
+            </button>
+        </div>
+
+        <div id="guide-speech-text" class="text-xs text-amber-50/90 leading-relaxed max-h-28 overflow-y-auto literary-scroll pr-1 mb-2.5"></div>
+
+        <div id="guide-how-to-view" class="text-[11px] bg-teal-950/60 border border-teal-400/30 text-teal-100 rounded-xl px-3 py-2 mb-3"></div>
+
+        <!-- Thanh nút điều khiển HDV -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="prevTourStation()" class="heritage-btn px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">⏮ Trước</button>
+                <button type="button" onclick="toggleTourPause()" id="btn-guide-pause" class="heritage-btn px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">⏸ Tạm dừng</button>
+                <button type="button" onclick="nextTourStation()" class="heritage-btn active px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Tiếp ⏭</button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleAutoFollow()" id="btn-auto-follow" class="heritage-btn active px-2.5 py-1.5 rounded-xl text-[11px] font-medium" title="Nhân vật tự bước theo HDV">
+                    🚶 Theo HDV: Bật
+                </button>
+                <button type="button" onclick="toggleVoiceNarration()" id="btn-voice-toggle" class="heritage-btn px-2.5 py-1.5 rounded-xl text-[11px] font-medium" title="Bật/Tắt giọng đọc tiếng Việt">
+                    🔇 Tiếng
+                </button>
+            </div>
+        </div>
+
+        <button type="button" id="btn-guide-open-detail" onclick="openGuideStationExhibit()" class="hidden mt-2.5 w-full py-2 rounded-xl bg-amber-600/85 hover:bg-amber-500 text-slate-950 font-bold text-xs shadow transition">
+            📖 Mở xem ảnh tư liệu &amp; toàn văn trạm này [E]
+        </button>
+    </div>
+
+    <!-- Gợi ý phím tắt -->
+    <div id="desktop-hint" class="hidden fixed bottom-4 right-4 z-20 heritage-panel rounded-xl px-3.5 py-2 text-[11px] text-amber-100/80 gap-3 pointer-events-none">
+        <span><strong class="text-amber-300">WASD / Mũi tên</strong> Di chuyển</span>
+        <span>•</span>
+        <span><strong class="text-amber-300">Shift</strong> Chạy</span>
+        <span>•</span>
+        <span><strong class="text-amber-300">Space</strong> Nhảy</span>
+        <span>•</span>
+        <span><strong class="text-amber-300">E</strong> Xem toàn văn</span>
+    </div>
+
+    <!-- Thông báo tương tác khi lại gần -->
+    <div id="proximity-toast" onclick="openNearestExhibit()" class="fixed bottom-24 sm:bottom-14 left-1/2 -translate-x-1/2 z-20 cursor-pointer transition-all duration-300 opacity-0 translate-y-4 pointer-events-none">
+        <div class="heritage-panel rounded-2xl px-5 py-3 flex items-center gap-3.5 border-amber-400/60 hover:border-amber-300">
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs shadow">E</span>
+            <div>
+                <p id="toast-title" class="font-literary text-xs sm:text-sm font-bold text-amber-100">Tên tác phẩm</p>
+                <p id="toast-desc" class="text-[11px] text-amber-200/85">Nhấn phím E để xem ảnh thật, tiểu sử &amp; toàn văn tác phẩm</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHI TIẾT TOÀN BỘ THÔNG TIN TÁC GIẢ, ẢNH THẬT & TOÀN VĂN TÁC PHẨM -->
+    <div id="exhibit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
+        <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-4xl w-full rounded-3xl shadow-2xl border-2 border-[#b45309]/45 overflow-hidden relative flex flex-col max-h-[90vh]">
+            <div class="h-2.5 bg-gradient-to-r from-red-800 via-amber-600 to-teal-700 shrink-0"></div>
+
+            <div class="px-6 pt-5 pb-3 border-b border-amber-900/15 flex items-start justify-between gap-4 shrink-0 bg-[#fbf3e1]">
+                <div>
+                    <span id="modal-badge" class="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-red-900/10 text-red-900 border border-red-900/20 mb-1.5">Văn học Đồng Nai</span>
+                    <h2 id="modal-title" class="font-literary text-xl sm:text-2xl font-bold text-[#451a03] leading-snug">Tiêu đề</h2>
+                    <p id="modal-author" class="text-xs sm:text-sm font-semibold text-[#92400e] mt-0.5">Tác giả</p>
+                </div>
+                <button type="button" onclick="closeExhibitModal()" class="w-9 h-9 rounded-full bg-amber-900/10 hover:bg-amber-900/20 flex items-center justify-center text-[#451a03] font-bold transition-colors shrink-0">✕</button>
+            </div>
+
+            <div class="p-6 sm:p-7 overflow-y-auto literary-scroll space-y-5">
+                <div id="saban-points-nav" class="hidden">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-900/80 mb-2">
+                        11 Điểm di tích &amp; thủy văn trên Sa bàn Chiến khu Đ (Bấm để xem chi tiết):
+                    </p>
+                    <div id="saban-chips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                    <div class="md:col-span-4 flex flex-col items-center space-y-4">
+                        <div class="w-full max-w-[240px]">
+                            <div class="w-full rounded-2xl overflow-hidden border-4 border-[#92400e]/40 shadow-lg bg-[#29170f]">
+                                <img id="modal-visual-img" src="" alt="Hình ảnh tác giả / di tích" class="w-full max-h-[290px] block object-cover object-top" />
+                            </div>
+                            <p id="modal-visual-caption" class="text-[11px] text-center font-medium text-[#78350f] mt-2 italic px-2">Ảnh tư liệu</p>
+                        </div>
+
+                        <div id="modal-artifact-box" class="hidden w-full max-w-[240px]">
+                            <div class="w-full rounded-xl overflow-hidden border-2 border-[#b45309]/50 shadow-md bg-[#29170f]">
+                                <img id="modal-artifact-img" src="" alt="Ảnh hiện vật trưng bày trong lồng kính" class="w-full max-h-[190px] block object-cover" />
+                            </div>
+                            <p id="modal-artifact-caption" class="text-[11px] text-center font-medium text-[#991b1b] mt-1.5 px-2">Hiện vật trưng bày trong lồng kính</p>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-8 space-y-3">
+                        <div class="bg-amber-900/5 border border-amber-900/15 rounded-2xl p-4">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-[#991b1b] mb-1.5 flex items-center gap-1.5">
+                                <span>📜</span> <span id="modal-bio-heading">Thông tin Tác giả &amp; Sự nghiệp</span>
+                            </h3>
+                            <p id="modal-bio" class="text-xs sm:text-sm text-[#3b2316] leading-relaxed whitespace-pre-line"></p>
+                        </div>
+                        <p id="modal-geo" class="hidden text-xs bg-teal-900/10 text-teal-950 rounded-xl px-3.5 py-2.5 border border-teal-900/20 font-medium"></p>
+                    </div>
+                </div>
+
+                <div class="bg-[#f5ebd6] border-2 border-[#b45309]/30 rounded-2xl p-5 sm:p-6 shadow-inner">
+                    <div class="flex items-center justify-between border-b border-amber-900/15 pb-2.5 mb-3.5">
+                        <h3 id="modal-work-heading" class="font-literary font-bold text-sm sm:text-base text-[#7c2d12]">Toàn văn tác phẩm tiêu biểu</h3>
+                        <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-800/10 text-amber-900">Nguyên bản tư liệu</span>
+                    </div>
+                    <div id="modal-fulltext" class="font-literary text-sm sm:text-[15px] text-[#23120b] leading-loose whitespace-pre-line"></div>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-amber-900/15 bg-[#fbf3e1] flex justify-between items-center shrink-0">
+                <span class="text-[11px] text-amber-900/70">Bảo Tàng Văn Học &amp; Lịch Sử Đồng Nai</span>
+                <button type="button" onclick="closeExhibitModal()" class="px-5 py-2 rounded-xl bg-[#7c2d12] hover:bg-[#9a3412] text-amber-50 text-xs font-semibold transition-colors shadow">
+                    Đóng &amp; Tiếp tục tham quan (ESC / E)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Joystick & Nút nhảy Mobile -->
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <button type="button" id="mobile-jump-btn" class="hidden fixed bottom-8 left-36 z-30 px-4 py-3.5 rounded-full heritage-panel items-center justify-center text-xs font-bold text-amber-300 active:scale-95 border border-amber-400/40">NHẢY</button>
+
+    <script>
+        /**
+         * ============================================================================
+         * BẢO TÀNG VĂN HỌC ĐỒNG NAI 3D • ẢNH THẬT TỪ INTERNET & HƯỚNG DẪN VIÊN DU LỊCH
+         * ============================================================================
+         */
+        const MUSEUM_CONFIG = {
+            width: 38, depth: 38, wallHeight: 7.8,
+            playerRadius: 0.45, walkSpeed: 5.8, runSpeed: 10.4,
+            jumpForce: 7.5, gravity: 20.0
+        };
+
+        // --- 11 ĐIỂM DI TÍCH TRÊN SA BÀN CHIẾN KHU Đ ---
+        const SA_BAN_LOCATIONS = [
+            { id: 'tw_cuc', name: 'Căn cứ Trung ương Cục miền Nam (1961 – 1962)', shortName: 'Trung ương Cục miền Nam', category: 'Di tích Quốc gia đặc biệt', x: -3, z: -24, hasFlag: true, hasHuts: true, description: 'Từ tháng 10/1961 đến cuối năm 1962, Trung ương Cục miền Nam đứng chân tại vùng rừng Mã Đà – Phú Lý (huyện Vĩnh Cửu, tỉnh Đồng Nai), đưa ra nhiều quyết định quan trọng trong giai đoạn đầu chống "Chiến tranh đặc biệt".', geo: 'Khu vực rừng sâu phía Bắc sa bàn, đầu nguồn các nhánh suối đổ về Hồ Trị An.' },
+            { id: 'khu_uy', name: 'Căn cứ Khu ủy miền Đông Nam Bộ', shortName: 'Khu ủy miền Đông', category: 'Di tích Lịch sử Quốc gia', x: -16, z: -8, hasFlag: true, hasHuts: true, description: 'Cơ quan đầu não lãnh đạo phong trào cách mạng toàn miền Đông Nam Bộ qua hai cuộc kháng chiến, với hệ thống lán trại, hội trường nửa chìm nửa nổi ngụy trang dưới tán rừng.', geo: 'Vùng đồi trung tâm phía Tây sa bàn, nối trực tiếp tuyến đường giao liên huyết mạch.' },
+            { id: 'ban_an_ninh', name: 'Căn cứ Ban An ninh miền Đông', shortName: 'Ban An ninh miền Đông', category: 'Di tích Lịch sử', x: 21, z: -10, hasFlag: true, hasHuts: true, description: 'Nơi đóng quân và hoạt động của lực lượng An ninh miền Đông Nam Bộ, bảo vệ tuyệt đối an toàn cho các cơ quan đầu não Khu ủy, Trung ương Cục.', geo: 'Phía Đông Bắc lòng hồ Trị An, tựa lưng vào dãy đồi cao rừng Mã Đà.' },
+            { id: 'dia_dao_suoi_linh', name: 'Địa đạo Suối Linh', shortName: 'Địa đạo Suối Linh', category: 'Di tích Kiến trúc Quân sự', x: -6, z: 1, hasFlag: false, hasHuts: true, description: 'Hệ thống địa đạo dài hàng kilômét đào sâu trong lòng đất đỏ bazan bên dòng Suối Linh gồm hầm chỉ huy, hầm cứu thương, kho lương thực và lỗ thông hơi ngụy trang tinh vi.', geo: 'Sát bờ Bắc Hồ Trị An, dọc theo thung lũng Suối Linh.' },
+            { id: 'rung_ma_da', name: 'Rừng Mã Đà – Khu Dự trữ Sinh quyển Đồng Nai', shortName: 'Rừng Mã Đà', category: 'Địa danh Lịch sử & Sinh thái', x: 13, z: -21, hasFlag: false, hasHuts: false, description: 'Cánh rừng nguyên sinh bạt ngàn cây gỗ quý sao, dầu, bằng lăng... từng là "bức tường thành xanh" che chở cho bộ đội Chiến khu Đ.', geo: 'Trải rộng khắp vùng đồi núi phía Bắc và Đông Bắc sa bàn.' },
+            { id: 'ho_tri_an', name: 'Hồ Trị An', shortName: 'Hồ Trị An', category: 'Thủy văn & Địa lý', x: 4, z: 16, hasFlag: false, hasHuts: false, description: 'Công trình thủy điện Trị An khởi công năm 1984 trên sông Đồng Nai tạo nên lòng hồ rộng hơn 323 km² với hàng chục đảo lớn nhỏ.', geo: 'Vị trí trung tâm phía Nam sa bàn, đón nước sông Đồng Nai và các dòng suối.' },
+            { id: 'lac_an', name: 'Vùng căn cứ Lạc An', shortName: 'Lạc An', category: 'Địa danh Lịch sử', x: -11, z: 14, hasFlag: true, hasHuts: true, description: 'Xã Lạc An là bàn đạp quan trọng nối Chiến khu Đ với đồng bằng, nơi nhân dân một lòng nuôi giấu cán bộ và tiếp tế lương thực.', geo: 'Bờ Tây Nam Hồ Trị An, sát khúc quanh hợp lưu sông Đồng Nai.' },
+            { id: 'hieu_liem', name: 'Bến đò & Cầu Hiếu Liêm', shortName: 'Hiếu Liêm', category: 'Đầu mối Giao liên', x: -29, z: 22, hasFlag: false, hasHuts: true, description: 'Cửa ngõ giao thông chiến lược nơi tuyến đường giao liên Chiến khu Đ vượt sông Bé và sông Đồng Nai sang Tây Nam Bộ.', geo: 'Góc Tây Nam sa bàn, tại ngã ba sông Bé đổ vào sông Đồng Nai.' },
+            { id: 'vinh_cuu', name: 'Vùng đất Vĩnh Cửu', shortName: 'Vĩnh Cửu', category: 'Địa danh Hành chính', x: 35, z: 18, hasFlag: false, hasHuts: false, description: 'Huyện Vĩnh Cửu (Đồng Nai) ôm trọn phần lớn không gian Chiến khu Đ lịch sử và khu bảo tồn thiên nhiên ngày nay.', geo: 'Khu vực phía Đông Nam sa bàn, bên tả ngạn sông Đồng Nai.' },
+            { id: 'song_dong_nai', name: 'Sông Đồng Nai', shortName: 'Sông Đồng Nai', category: 'Thủy văn', x: 31, z: 4, hasFlag: false, hasHuts: false, description: 'Con sông nội địa dài nhất Việt Nam chảy qua vùng Chiến khu Đ, tạo địa thế hiểm trở và tuyến vận tải thủy bí mật.', geo: 'Chảy uốn lượn từ phía Đông vào Hồ Trị An và xuôi về Tây Nam.' },
+            { id: 'song_be', name: 'Sông Bé', shortName: 'Sông Bé', category: 'Thủy văn', x: -36, z: 30, hasFlag: false, hasHuts: false, description: 'Phụ lưu lớn của sông Đồng Nai tạo ranh giới tự nhiên phía Tây Chiến khu Đ với nhiều bến vượt giao liên bí mật.', geo: 'Góc Tây Nam sa bàn, hợp lưu với sông Đồng Nai tại Hiếu Liêm.' }
+        ];
+
+        // --- 15 TƯ LIỆU TÁC GIẢ & HIỆN VẬT ẢNH THẬT ---
+        const LITERARY_EXHIBITS = [
+            {
+                id: 1,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/c2/V%C4%83n_Mi%E1%BA%BFu_Tr%E1%BA%A5n_Bi%C3%AAn_%C4%90%E1%BB%93ng_Nai%2C_ng%C3%A0y_27_th%C3%A1ng_9_n%C4%83m_2019_%2810%29.jpg',
+                portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/85/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_V%C4%83n_mi%E1%BA%BFu_Tr%E1%BA%A5n_Bi%C3%AAn.jpg',
+                badge: 'Di sản Văn hiến Trấn Biên (1715)',
+                title: 'Văn Miếu Trấn Biên & Chiếu Lập Văn Miếu',
+                author: 'Chúa Nguyễn Phúc Chu & Lễ Thành Hầu Nguyễn Hữu Cảnh',
+                caption: 'Ảnh chụp Văn Miếu Trấn Biên (Biên Hòa, Đồng Nai)',
+                wallPreview: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.”',
+                bio: '• Địa điểm: Phường Bửu Long, thành phố Biên Hòa, tỉnh Đồng Nai.\n• Năm khởi dựng: Mùa thu năm Ất Mùi (1715) dưới thời chúa Nguyễn Phúc Chu, theo đề xuất của Trấn thủ Nguyễn Phan Long và Ký lục Phạm Khánh Đức.\n• Ý nghĩa lịch sử: Là Văn Miếu đầu tiên được xây dựng ở vùng đất phương Nam, tôn vinh Đức Khổng Tử, các bậc tiên hiền Nho giáo và danh nhân văn hóa Việt Nam, khẳng định chủ quyền văn hiến bền vững trên vùng đất Đồng Nai – Gia Định.',
+                workHeading: 'Văn bia & Lời huấn thị tại Văn Miếu Trấn Biên',
+                fullText: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.\nVì vậy các bậc thánh đế minh vương đời xưa, không ai không lấy việc bồi dưỡng nhân tài, kén chọn kẻ sĩ, vun trồng nguyên khí làm việc đầu tiên.”\n\n— Khắc trên Bia đá Nhà bia truyền thống Văn Miếu Trấn Biên\n\n“Trấn Biên địa linh nhân kiệt,\nSông Đồng Nai muôn thuở chảy nguồn văn.\nMái ngói men xanh lưu danh hiền triết,\nRạng rỡ trời Nam nghĩa khí anh hào.”'
+            },
+            {
+                id: 2,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/vi/0/07/Trinh_Hoai_Duc.JPG',
+                portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e3/M%E1%BB%99_Tr%E1%BB%8Bnh_Ho%C3%A0i_%C4%90%E1%BB%A9c.jpg',
+                artifactUrl: 'https://upload.wikimedia.org/wikipedia/vi/d/d7/Gia_%C4%90%E1%BB%8Bnh_th%C3%A0nh_th%C3%B4ng_ch%C3%AD%2C_L%C3%BD_Vi%E1%BB%87t_D%C5%A9ng%2C_2004.jpg',
+                artifactCaption: 'Tác phẩm “Gia Định Thành Thông Chí” của Trịnh Hoài Đức',
+                badge: 'Gia Định Tam Gia (1765 – 1825)',
+                title: 'Gia Định Thành Thông Chí & Cấn Trai Thi Tập',
+                author: 'Danh nhân văn hóa Trịnh Hoài Đức (1765 – 1825)',
+                caption: 'Tượng Danh nhân Trịnh Hoài Đức tại Văn Miếu Trấn Biên',
+                wallPreview: '“Trấn Biên đất rộng, núi cao sông sâu,\nCù lao Phố thuyền buôn tấp nập,\nPhong tục thuần hậu, văn phong rạng rỡ.”',
+                bio: '• Tên tự: Chỉ Sơn, hiệu: Cấn Trai (1765 – 1825), sinh trưởng và lập nghiệp tại Trấn Biên (Biên Hòa, Đồng Nai).\n• Sự nghiệp: Học trò xuất sắc của thầy Võ Trường Toản, đứng đầu nhóm “Gia Định Tam Gia” (cùng Lê Quang Định, Ngô Nhân Tịnh). Ông từng giữ các trọng trách Thượng thư Bộ Lại, Bộ Lễ, Bộ Binh, Hiệp biện Đại học sĩ triều Nguyễn.\n• Đóng góp văn học: Tác giả bộ địa chí lịch sử đồ sộ “Gia Định thành thông chí” (6 quyển) và “Cấn Trai thi tập”.',
+                workHeading: 'Toàn văn bài thơ “Tức sự ở Trấn Biên” (Trịnh Hoài Đức)',
+                fullText: 'Phiên âm:\n“Giang thành thu sắc mãn sương lâm,\nCổ miếu tùng phong hưởng vạn cầm.\nPhố thị thuyền quyên thông hải quốc,\nThôn điền tàm tang ấm gia âm.\nNhân văn tự cổ tôn Trấn quận,\nĐịa mạch chung linh tụ Phước giang.\nBạch phát thư sinh hoài cựu sự,\nĐăng cao nhất vọng hải thiên trường.”\n\nDịch thơ:\n“Sắc thu thành cũ phủ rừng sương,\nGió thông miếu cổ vẳng cung đàn.\nChợ phố thuyền buôn thông biển lớn,\nRuộng dâu thôn xóm rợp bóng râm.\nVăn hiến xưa nay tôn đất Trấn,\nĐịa linh hun đúc dòng Phước Giang.\nThư sinh tóc bạc hoài chuyện cũ,\nLên cao ngắm suốt dải trời Nam.”'
+            },
+            {
+                id: 3,
+                portraitUrl: 'https://photo-baomoi.bmcdn.me/w500_r1/2017_12_28_318_24442432/602d52c97c8a95d4cc9b.jpg',
+                portraitFallbackUrl: 'https://www.thuvienbinhduong.org.vn/Resources/Images/2012/jpg/20120723-02.jpg',
+                portraitExtraUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
+                artifactUrl: 'https://product.hstatic.net/200000481913/product/a1b988b2-1331-4a82-86a1-6f608b2d9cf0_6773356271164fba9cdaa0334bdb2016_master.jpg',
+                artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
+                artifactCaption: 'Ấn phẩm “Thi Tướng Chiến Khu Xanh” viết về Huỳnh Văn Nghệ',
+                badge: 'Thi tướng Chiến khu Đ (1914 – 1977)',
+                title: 'Bài thơ “Nhớ Bắc” & Thơ Kháng chiến',
+                author: 'Nhà thơ – Tướng lĩnh Huỳnh Văn Nghệ (1914 – 1977)',
+                caption: 'Ảnh tư liệu Thi tướng Chiến khu Đ Huỳnh Văn Nghệ',
+                wallPreview: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ thuở mang gươm đi mở cõi\nNgàn năm thương nhớ đất Thăng Long.”',
+                bio: '• Quê quán: Sinh ngày 2/2/1914 tại làng Tân Tịch, tổng Chánh Mỹ Trung, tỉnh Biên Hòa (vùng Chiến khu Đ).\n• Cuộc đời & Sự nghiệp: Vị chỉ huy quân sự kiệt xuất của Chiến khu Đ (Khu bộ phó Khu 7, Cục trưởng Cục Quân huấn), đồng thời là nhà thơ tiêu biểu nhất của miền Đông Nam Bộ kháng chiến.\n• Phong cách nghệ thuật: Mang âm hưởng hào sảng của người mở cõi phương Nam gắn bó máu thịt với sông Đồng Nai và rừng Chiến khu Đ.',
+                workHeading: 'Toàn văn bài thơ “Nhớ Bắc” (Sáng tác năm 1946)',
+                fullText: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ thuở mang gươm đi mở cõi\nNgàn năm thương nhớ đất Thăng Long.\n\nAi nhớ người chăng? Ôi Nguyễn Hoàng!\nMà ta con cháu mấy đời hoang\nVẫn nghe trong máu buồn xa xứ\nNon nước Rồng Tiên nặng nhớ thương.\n\nVẫn nghe tiếng hát thời quan họ\nVang vọng trong từng câu lý thương\nVẫn nhớ dòng sông Hồng đỏ nặng\nPhù sa bồi đắp bãi dâu nương.\n\nTa đi giữ trọn miền Đông ấy\nSông Đồng Nai chảy thấu tim gan\nBao giờ Nam Bắc về chung một\nTa lại cùng nhau ngắm Thăng Long.”'
+            },
+            {
+                id: 4,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/vi/a/a8/L%C3%BD_V%C4%83n_S%C3%A2m.jpg',
+                artifactUrl: 'https://product.hstatic.net/200000122283/product/ly-van-sam-kon-tro-fqhls_be460fa0109d4fc09f82e786a0e37468_master.jpeg',
+                artifactFallbackUrl: 'https://vietmessenger.com/books/covers/kontro.jpg',
+                artifactCaption: 'Bìa tập truyện ngắn “Kòn Trô” của nhà văn Lý Văn Sâm',
+                badge: 'Nhà văn Đường rừng Nam Bộ (1921 – 2000)',
+                title: 'Kòn Trô & Sương Gió Biên Thùy',
+                author: 'Nhà văn Lý Văn Sâm (1921 – 2000)',
+                caption: 'Ảnh chân dung Nhà văn Lý Văn Sâm',
+                wallPreview: '“Rừng miền Đông thâm u mà hào sảng,\nCon người bước qua thác ghềnh bằng lòng nghĩa hiệp\nvà tiếng sáo ngân dài bên bến xuân.”',
+                bio: '• Quê quán: Sinh ngày 17/2/1921 tại làng Bình Trước, thành phố Biên Hòa, tỉnh Đồng Nai.\n• Sự nghiệp: Khởi bút năm 1941 với “Kòn Trô”, là cây bút tiên phong của dòng văn học đường rừng Nam Bộ; từng giữ chức Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam Việt Nam.\n• Tác phẩm tiêu biểu: Kòn Trô (1941), Sương gió biên thùy (1943), Ngàn năm mây bay, Nắng bên kia làng, Ngoài mưa lạnh.',
+                workHeading: 'Toàn văn đoạn mở đầu truyện “Kòn Trô” (Lý Văn Sâm)',
+                fullText: '“Dòng sông Đồng Nai chảy qua những ghềnh đá Trị An tung bọt trắng xóa, rồi uốn mình lặng lẽ qua những cánh rừng đại ngàn miền Đông. Ở nơi đó, sương núi giăng mờ mỗi buổi sớm mai, tiếng chim rừng gọi bầy hòa cùng tiếng gió rì rào trên ngọn sao, ngọn dầu cổ thụ.\n\nNgười dân miền sơn cước sống phóng khoáng như mây trời, trọng nghĩa khinh tài, coi cái chết nhẹ tựa lông hồng nhưng một lời hứa thì nặng tựa núi cao. Kòn Trô đứng trên mỏm đá nhìn xuống thung lũng mờ sương, tay nắm chặt chuôi dao rừng, lòng thanh thản như chính dòng suối nguồn trong vắt quê hương mình...”'
+            },
+            {
+                id: 5,
+                portraitUrl: 'https://hopamviet.vn/assets/images/composers/BinhNguyenLoc.JPG',
+                portraitFallbackUrl: 'https://www.dtbooks.com.vn/images/authors/tai-xuong-17_1557995247.jpg',
+                portraitExtraUrl: 'https://nguoinoitieng.tv/images/nnt/1/0/aka.jpg',
+                badge: 'Nhà văn Hương gió Đồng Nai (1914 – 1987)',
+                title: 'Đò Dọc & Thổ Ngơi Đồng Nai',
+                author: 'Nhà văn Bình Nguyên Lộc (1914 – 1987)',
+                caption: 'Ảnh chân dung Nhà văn Bình Nguyên Lộc (Tô Văn Tuấn)',
+                wallPreview: '“Dòng sông Đồng Nai chảy qua bao đời mở cõi,\nchở nặng phù sa ký ức của những đoàn người\nvai vác cày, lòng mang theo tiếng nói quê cha.”',
+                bio: '• Tên thật: Tô Văn Tuấn, sinh ngày 7/3/1914 tại làng Tân Uyên, tổng Chánh Mỹ Trung, tỉnh Biên Hòa.\n• Sự nghiệp: Một trong những nhà văn lớn nhất Nam Bộ thế kỷ XX với hơn 50 tiểu thuyết, 1.000 truyện ngắn và nhiều công trình biên khảo ngôn ngữ – văn hóa.\n• Tác phẩm tiêu biểu: Đò dọc (Giải thưởng Văn chương Toàn quốc 1959), Hương gió Đồng Nai, Nhốt gió, Thổ ngơi Đồng Nai.',
+                workHeading: 'Toàn văn trang viết trong “Hương Gió Đồng Nai” (Bình Nguyên Lộc)',
+                fullText: '“Ai đã từng đi trên những chuyến đò dọc xuôi ngược sông Đồng Nai mới thấm thía hết cái tình người mộc mạc mà sâu nặng của vùng đất này. Con sông không chỉ chở nặng phù sa nuôi sống những vườn bưởi Tân Triều, những cánh đồng lúa Biên Hòa, mà còn chở theo cả tiếng nói, câu hò và khí phách của lớp người đi mở cõi.\n\nMỗi tiếng địa phương vùng Đồng Nai – như tiếng ‘thổ ngơi’ thân thương – đều gói ghém cả một lịch sử khẩn hoang gian khổ nhưng chan chứa nghĩa tình đồng bào.”'
+            },
+            {
+                id: 6,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/HOANG_VAN_BON_2.jpg',
+                artifactUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Dong_Nai_River_in_Bien_Hoa_%2815286968737%29.jpg',
+                artifactCaption: 'Sông Đồng Nai qua Biên Hòa – Bối cảnh “Miền Đất Ven Sông”',
+                badge: 'Giải thưởng Nhà nước (1928 – 2006)',
+                title: 'Tiểu thuyết “Miền Đất Ven Sông”',
+                author: 'Nhà văn Hoàng Văn Bổn (1928 – 2006)',
+                caption: 'Ảnh chân dung Nhà văn Hoàng Văn Bổn',
+                wallPreview: '“Trên mảnh đất đỏ bazan và ven sông Đồng Nai,\nnhững thế hệ người lao động đã viết nên bản trường ca\nbằng mồ hôi, lòng quả cảm và khát vọng bình yên.”',
+                bio: '• Tên thật: Huỳnh Văn Bản, sinh ngày 7/5/1928 tại làng Bình Trước (nay thuộc phường Tân Mai, TP. Biên Hòa, Đồng Nai).\n• Sự nghiệp: Tham gia kháng chiến từ năm 1945 trong Chi đội 10 Biên Hòa, từng là Chủ tịch Hội Văn học Nghệ thuật Đồng Nai; truy tặng Giải thưởng Nhà nước năm 2007.\n• Tác phẩm tiêu biểu: Vỡ đất, Mùa mưa, Trên mảnh đất này, Miền đất ven sông, Lũy hoa, Hàm Rồng.',
+                workHeading: 'Toàn văn đoạn văn trong “Miền Đất Ven Sông” (Hoàng Văn Bổn)',
+                fullText: '“Sông Đồng Nai đoạn chảy qua Biên Hòa nước xanh trong vắt, soi bóng những hàng tre ngà và những lò gốm đỏ lửa suốt bốn mùa. Đất ven sông hiền hòa là thế, nhưng khi giặc ngoại xâm đặt chân tới, từng bến đò Cù lao Phố, từng khu rừng Mã Đà, từng con dốc La Ngà đều hóa thành chiến lũy.\n\nNhững người thợ gốm, những bác nông phu hiền lành hôm qua còn cầm bay, cầm cuốc, hôm nay đã đứng thẳng hàng ngũ, lấy chính lòng yêu quê hương làm sức mạnh giữ trọn từng tấc đất ven sông.”'
+            },
+            {
+                id: 7,
+                portraitUrl: 'https://media.baodongnai.com.vn/upload/image/202506/medium/chan-dung_20250614003441.jpg',
+                badge: 'Ngòi bút Yêu nước Biên Hòa (1914 – 1956)',
+                title: 'Văn Chương & Báo Chí Cách Mạng Biên Hòa',
+                author: 'Nhà văn – Nhà báo Dương Tử Giang (1914 – 1956)',
+                caption: 'Ảnh chân dung Nhà văn, Nhà báo liệt sĩ Dương Tử Giang',
+                wallPreview: '“Ngòi bút người nghệ sĩ không đứng ngoài nỗi đau nhân thế,\nmà phải là ánh lửa soi sáng niềm tin nơi bến bờ tự do.”',
+                bio: '• Tên thật: Nguyễn Tấn Sĩ, sinh năm 1914, gắn bó mật thiết với phong trào báo chí tiến bộ và văn nghệ kháng chiến tại Biên Hòa – Sài Gòn – Gia Định.\n• Cuộc đời & Hy sinh: Chủ trương nhiều tờ báo yêu nước vạch trần tội ác thực dân; anh dũng hy sinh năm 1956 trong cuộc phá khám Tân Hiệp (Biên Hòa, Đồng Nai).\n• Tác phẩm tiêu biểu: Tranh đấu, Một vũ trụ sụp đổ, Cô Sáu Tào Thưng, Ngọn lửa.',
+                workHeading: 'Toàn văn tuyên ngôn nghệ thuật của Dương Tử Giang',
+                fullText: '“Văn chương chân chính không phải là thứ trang sức nhàn rỗi nơi phòng khách, mà phải bắt rễ từ đời sống lầm than và khát vọng độc lập của nhân dân.\n\nDù ngòi bút có phải đối mặt với gông cùm hay nhà tù Tân Hiệp, người cầm bút chân chính vẫn giữ trọn khí tiết, viết bằng cả trái tim nóng hổi để thắp lên niềm tin vào ngày mai tươi sáng của dân tộc.”'
+            },
+            {
+                id: 8,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Dong_Nai_River_in_Bien_Hoa_%2815286968737%29.jpg',
+                badge: 'Kho tàng Văn học Dân gian Đồng Nai',
+                title: 'Ca Dao & Hò Sông Nước Đồng Nai',
+                author: 'Tác giả dân gian miền Đông Nam Bộ',
+                caption: 'Ảnh chụp dòng Sông Đồng Nai đoạn qua Biên Hòa',
+                wallPreview: '“Đồng Nai gạo trắng nước trong\nAi đi đến đó lòng không muốn về.\nNhà Bè nước chảy chia hai\nAi về Gia Định, Đồng Nai thì về.”',
+                bio: '• Nguồn gốc: Hình thành qua hơn 300 năm khẩn hoang lập ấp của lưu dân trên vùng đất Trấn Biên – Đồng Nai, hòa quyện cùng văn hóa bản địa Chơro, Mạ, S’tiêng.\n• Đặc điểm nghệ thuật: Giàu chất trữ tình, lạc quan, phản ánh sự trù phú “gạo trắng nước trong” và tinh thần thượng võ của người miền Đông.',
+                workHeading: 'Tuyển tập Ca dao tiêu biểu vùng đất Đồng Nai',
+                fullText: '1.\n“Đồng Nai gạo trắng nước trong\nAi đi đến đó lòng không muốn về.”\n\n2.\n“Nhà Bè nước chảy chia hai\nAi về Gia Định, Đồng Nai thì về.”\n\n3.\n“Làm trai cho đáng nên trai\nPhú Xuân đã trải, Đồng Nai đã từng.”\n\n4.\n“Đèn nào cao bằng đèn Châu Đốc\nĐất nào dốc bằng đất Nam Vang\nMột mai em trở về làng\nBiên Hòa bưởi ngọt, đò ngang đón chờ.”\n\n5.\n“Ai về Biên Hòa thăm Văn Miếu\nNgắm dòng sông Phước nước xanh trong\nNhớ công tiền nhân đi mở cõi\nĐể lại muôn đời nghĩa non sông.”'
+            },
+            {
+                id: 9,
+                portraitUrl: 'https://cdn.anninhthudo.vn/images/TxdZwsk1Wx4jEL3aSnqVzg7FWMZv3L7CdxI8YQcMs8PKTthhAkZf_RPRXc6jx0HEPXhzLgrAMYg46lXSzVrGnA/khoivu.jpg.webp',
+                portraitFallbackUrl: 'https://www.vanchuongviet.org/data/images/201110/tacgia/khoivu_25028628111.jpg',
+                badge: 'Văn xuôi Đổi mới Đồng Nai',
+                title: 'Tiểu thuyết “Lời Nguyền Hai Trăm Năm”',
+                author: 'Nhà văn Khôi Vũ (Nguyễn Thái Hải)',
+                caption: 'Ảnh chân dung Nhà văn Khôi Vũ (Nguyễn Thái Hải)',
+                wallPreview: '“Lịch sử không ngủ yên trong trang sách cũ,\nmà tiếp tục đối thoại với hiện tại qua ký ức\ncủa từng mái nhà ven sông Đồng Nai.”',
+                bio: '• Tên thật: Nguyễn Thái Hải (1950 – 2026), sống và sáng tác lâu năm tại thành phố Biên Hòa, tỉnh Đồng Nai.\n• Sự nghiệp: Cây bút văn xuôi chủ lực của Đồng Nai thời kỳ Đổi mới, đạt Giải thưởng Hội Nhà văn Việt Nam (1990) với tiểu thuyết “Lời nguyền hai trăm năm”.\n• Tác phẩm tiêu biểu: Lời nguyền hai trăm năm, Chuyến xe lam chiều, Theo dòng chảy Đồng Nai.',
+                workHeading: 'Toàn văn trích đoạn chủ đề “Lời Nguyền Hai Trăm Năm” (Khôi Vũ)',
+                fullText: '“Ba trăm năm kể từ ngày Lễ Thành Hầu Nguyễn Hữu Cảnh vâng lệnh vào kinh lược đất Đồng Nai, bao lớp phù sa đã bồi đắp nên những xóm làng trù phú bên Cù lao Phố. Lịch sử không chỉ nằm trong những tấm bia đá rêu phong, mà sống động trong từng nếp nghĩ, từng câu chuyện truyền đời của người dân xứ Biên Hòa.\n\nCon người hôm nay bước vào tương lai bằng chính sự thấu hiểu và trân trọng quá khứ của cha ông đã đổ mồ hôi, xương máu giữ gìn mảnh đất này.”'
+            },
+            {
+                id: 10,
+                portraitUrl: 'https://media.baodongnai.com.vn/upload/image/202610/thumbnail/bbb_20261009095434.jpg',
+                portraitFallbackUrl: 'https://vanchuongthanhphohochiminh.vn/upload/1_thutran_2.jpg',
+                portraitExtraUrl: 'https://www.trieuxuan.vn/datafiles/img_data/images/Thutran_jpg-1.jpg',
+                artifactUrl: 'https://www.nxbtre.com.vn/Images/Book/NXBTreStoryFull_15522012_115205.jpg',
+                artifactCaption: 'Bìa truyện dài “Đường Bong Bóng Bay” – Thu Trân',
+                badge: 'Văn học Đương đại Đồng Nai',
+                title: 'Tập truyện “Đường Bong Bóng Bay”',
+                author: 'Nhà văn nữ Thu Trân',
+                caption: 'Ảnh chân dung Nhà văn nữ Thu Trân',
+                wallPreview: '“Giữa nhịp sống công nghiệp hối hả hôm nay,\nvẫn còn đó một góc tâm hồn lắng nghe tiếng gió\nthổi qua những vườn bưởi xanh ngát ven sông.”',
+                bio: '• Quê quán & Hoạt động: Sinh năm 1963 tại Biên Hòa, gắn bó với đời sống văn học nghệ thuật tỉnh Đồng Nai từ năm 1981, hội viên Hội Nhà văn Việt Nam.\n• Phong cách sáng tác: Giọng văn nữ tính, tinh tế, giàu lòng trắc ẩn về thân phận con người và vẻ đẹp bình dị của quê hương Đồng Nai.\n• Tác phẩm tiêu biểu: Đường bong bóng bay, Phía sau vầng trăng, Nắng trên triền sông, Mùa hoa bưởi trắng.',
+                workHeading: 'Toàn văn đoạn tản văn “Mùa Hoa Bưởi Ven Sông” (Thu Trân)',
+                fullText: '“Tháng Chạp về, dọc theo những con đường nhỏ dẫn vào Cù lao Tân Triều, hương hoa bưởi lại tỏa thơm ngát cả một góc trời. Những chùm hoa trắng muốt, nhụy vàng tinh khôi khẽ rung rinh trong làn gió nhẹ từ sông Đồng Nai thổi vào.\n\nDù Biên Hòa hôm nay đã vươn mình thành đô thị công nghiệp sôi động, chỉ cần bước chân dưới tán vườn xanh mát ấy, ta lại thấy tâm hồn mình lắng lại, dịu dàng và ấm áp như trở về với vòng tay quê mẹ.”'
+            },
+            {
+                id: 11,
+                portraitUrl: 'https://images2.thanhnien.vn/thumb_w/686/528068263637045248/2024/12/17/9df49b462e2f9371ca3e-17344395972291212638028-108-889-1920-2248-crop-1734440471819236758673.jpg',
+                portraitFallbackUrl: 'https://cdn2.tuoitre.vn/nld/291774122806476800/2023/6/18/8-nguyen-mot-1687098379579536110427.jpg',
+                portraitExtraUrl: 'https://trieuxuan.vn/datafiles/img_data/images/NMot-van_jpg-1.jpg',
+                badge: 'Văn xuôi Đương đại Đồng Nai',
+                title: 'Tiểu thuyết “Từ Giờ Thứ Sáu Đến Giờ Thứ Chín”',
+                author: 'Nhà văn Nguyễn Một',
+                caption: 'Ảnh chân dung Nhà văn Nguyễn Một',
+                wallPreview: '“Chiến tranh đi qua để lại những vết xước lặng thầm,\nnhưng tình yêu thương và khát vọng sống thiện lương\nvẫn nảy mầm trên vùng đất từng chịu nhiều đạn bom.”',
+                bio: '• Quê quán & Hoạt động: Sinh năm 1964 tại Quảng Nam, sinh sống và sáng tác nhiều thập kỷ tại Đồng Nai từ năm 1975; hội viên Hội Nhà văn Việt Nam.\n• Thành tựu: Tác giả hơn 20 đầu sách văn xuôi, nhận nhiều giải thưởng uy tín trong nước và quốc tế; tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín” được đánh giá rất cao.\n• Tác phẩm tiêu biểu: Đất trời vần vũ, Ngược mặt trời, Từ giờ thứ sáu đến giờ thứ chín.',
+                workHeading: 'Toàn văn thông điệp nhân văn trong tác phẩm của Nguyễn Một',
+                fullText: '“Trên mảnh đất miền Đông từng hứng chịu biết bao bom cày đạn xới, điều kỳ diệu nhất không chỉ là màu xanh của những cánh rừng đã hồi sinh, mà là sức sống bền bỉ trong tâm hồn con người.\n\nSau những mất mát và chia ly của chiến tranh, tình người bao dung và khát vọng hướng thiện vẫn luôn là ngọn đèn ấm áp soi sáng hành trình của mỗi phận người đi qua giông bão.”'
+            },
+            {
+                id: 12,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/d4/Pomelos_am_Baum_Vietnam.JPG',
+                artifactUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/1e/B%C6%B0%E1%BB%9Fi.jpg',
+                artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f3/Pomelo_fruit.jpg',
+                artifactCaption: 'Ảnh thật Bưởi đặc sản miền Nam Việt Nam',
+                badge: 'Văn hóa & Thi ca Cù lao Tân Triều',
+                title: 'Hương Bưởi Tân Triều Trong Thi Ca Đồng Nai',
+                author: 'Đặc sản văn hóa Cù lao Tân Triều (Huyện Vĩnh Cửu, Đồng Nai)',
+                caption: 'Ảnh vườn bưởi trĩu quả tại Việt Nam',
+                wallPreview: '“Tháng chạp hoa bưởi trắng vườn,\nHương bay theo gió vấn vương áo dài.\nMời người ghé bến Đồng Nai,\nThưởng thức vị ngọt tháng ngày thanh bình.”',
+                bio: '• Địa danh: Làng bưởi Tân Triều thuộc xã Tân Bình, huyện Vĩnh Cửu, tỉnh Đồng Nai, được bao bọc bởi dòng sông Đồng Nai hiền hòa.\n• Giá trị văn hóa: Giống bưởi đường lá cam Tân Triều nổi tiếng hàng trăm năm với vị ngọt thanh, hương thơm dịu nhẹ, đi vào ca dao, thơ ca và trở thành biểu tượng hiếu khách của người Đồng Nai.',
+                workHeading: 'Toàn văn bài thơ “Về Thăm Tân Triều” (Thơ ca ngợi quê hương Đồng Nai)',
+                fullText: '“Ai về xứ bưởi Tân Triều\nNghe câu hát đợi bên chiều sông xanh\nLá cam ủ ngọt trên cành\nChắt chiu phù sa kết thành hương quê.\n\nTháng Giêng hoa trắng lối về\nOng bay rộn rã say mê nắng vàng\nDòng sông chở nặng đò ngang\nGửi tình Biên Hòa theo ngàn câu thơ.\n\nDù đi xa mấy bến bờ\nVẫn thương vị ngọt đơn sơ quê nhà\nĐồng Nai đất nghĩa tình hoa\nMời người ghé lại chan hòa niềm vui.”'
+            },
+            {
+                id: 13,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/96/Rice_container%2C_Bien_Hoa_ceramic%2C_green_glaze_-_Nguyen_dynasty%2C_19th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05298.JPG',
+                artifactUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/cd/Pot%2C_Bien_Hoa_ceramic%2C_brown_glaze_-_Nguyen_dynasty%2C_19th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05300.JPG',
+                artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/96/Rice_container%2C_Bien_Hoa_ceramic%2C_green_glaze_-_Nguyen_dynasty%2C_19th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05298.JPG',
+                artifactCaption: 'Hiện vật Gốm Biên Hòa trưng bày tại Bảo tàng Mỹ thuật Việt Nam',
+                badge: 'Di sản Mỹ thuật & Thủ công Truyền thống',
+                title: 'Gốm Men Xanh Trổ Thủng Biên Hòa',
+                author: 'Làng nghề Gốm Biên Hòa hơn 300 năm bên sông Đồng Nai',
+                caption: 'Ảnh thật Gốm Biên Hòa men xanh tại Bảo tàng Mỹ thuật Việt Nam',
+                wallPreview: '“Đất sét Biên Hòa qua lửa đỏ,\nHóa thành sắc men xanh ngọc bích,\nChở cả hồn cốt ngàn năm đặt lên mái ngói Văn Miếu.”',
+                bio: '• Lịch sử hình thành: Ra đời từ thế kỷ XVII – XVIII khi lưu dân khai phá vùng Cù lao Phố – Biên Hòa, phát triển rực rỡ sau khi Trường Mỹ nghệ Bản xứ Biên Hòa thành lập năm 1903.\n• Kỹ thuật độc bản: Nổi tiếng với sắc “men xanh đồng trổ bông” (vert de Bienhoa), kỹ thuật khắc chìm, đắp nổi và trổ thủng tinh xảo.\n• Dấu ấn kiến trúc: Tạo nên mái ngói men xanh uy nghi của Văn Miếu Trấn Biên.',
+                workHeading: 'Bài minh ca ngợi Nghệ thuật Gốm Biên Hòa',
+                fullText: '“Lấy đất phù sa bên bờ sông Phước,\nHòa cùng tro trấu, đá ong rừng miền Đông,\nQua bàn tay tài hoa của người thợ Biên Hòa,\nHóa thành sắc men xanh ngọc bích lung linh.\n\nMỗi đường khắc chìm, mỗi nét trổ thủng,\nLà một bức tranh kể chuyện quê hương:\nRồng bay phượng múa, hoa sen thanh khiết,\nGửi hồn đất Đồng Nai vươn xa khắp bốn phương.”'
+            },
+            {
+                id: 14,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/cb/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28r%E1%BB%ABng_M%C3%A3_%C4%90%C3%A0%29.jpg',
+                portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/18/Cat_Tien_National_Park%2C_Vietnam.jpg',
+                badge: 'Thiên nhiên & Văn chương Chiến khu Đ',
+                title: 'Rừng Già Mã Đà Trong Trang Viết Miền Đông',
+                author: 'Ký sự & Trường ca Chiến khu Đ (Vĩnh Cửu, Đồng Nai)',
+                caption: 'Ảnh chụp Rừng Mã Đà – Chiến khu Đ (Đồng Nai)',
+                wallPreview: '“Dưới tán cây kơ-nia, cây bằng lăng rừng Mã Đà,\nnhững vần thơ viết vội trên báng súng vẫn sáng mãi\nniềm tin vào ngày non sông thu về một mối.”',
+                bio: '• Không gian văn học: Rừng Mã Đà (Khu Bảo tồn Thiên nhiên – Văn hóa Đồng Nai, huyện Vĩnh Cửu) vừa là căn cứ địa cách mạng anh hùng vừa là cái nôi nuôi dưỡng nhiều thế hệ nhà văn, nhà thơ kháng chiến như Huỳnh Văn Nghệ, Lý Văn Sâm, Hoàng Văn Bổn, Giang Nam...\n• Giá trị tinh thần: Câu thơ “Mã Đà sơn cước anh hùng tụ” đã trở thành biểu tượng bất tử của đất thép Đồng Nai.',
+                workHeading: 'Toàn văn Khúc tráng ca “Mã Đà Sơn Cước”',
+                fullText: '“Mã Đà sơn cước anh hùng tụ,\nRừng che bộ đội, rừng vây quân thù.\nTán sao, tán dầu vươn cao giữ đất,\nSuối Linh, suối Nhung rì rào hát khúc quân hành.\n\nDưới ánh đèn dầu trong căn hầm địa đạo,\nTrang nhật ký chiến trường vẫn ấm áp vần thơ:\nViết về mẹ già Lạc An thức thâu đêm giã gạo,\nViết về cô giao liên băng rừng vượt suối Hiếu Liêm.\n\nĐể hôm nay rừng Mã Đà xanh ngát,\nSoi bóng Hồ Trị An lấp lánh ánh mặt trời,\nVang mãi bản anh hùng ca đất thép Đồng Nai.”'
+            },
+            {
+                id: 15,
+                isSaBan: true,
+                portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
+                portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/ed/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28ban_th%E1%BB%9D_li%E1%BB%87t_s%C4%A9%29_%281%29.jpg',
+                badge: 'Sa Bàn Trung Tâm • Tỷ lệ 1 : 20.000',
+                title: 'Sa Bàn Quân Sự - Lịch Sử Chiến Khu Đ (Tỉnh Đồng Nai)',
+                author: '“Miền Đông gian lao mà anh dũng” • 11 điểm di tích & thủy văn',
+                caption: 'Ảnh chụp Tượng đài Di tích Lịch sử Chiến khu Đ (Đồng Nai)',
+                wallPreview: '“Rừng che bộ đội, rừng vây quân thù.\nMã Đà sơn cước anh hùng tụ.”',
+                bio: '• Quy mô sa bàn: Tái hiện chuẩn xác địa hình rừng núi Mã Đà, hệ thống sông Đồng Nai, sông Bé, Suối Linh, Suối Nhung, lòng hồ Trị An, tuyến đường giao liên chiến lược và các căn cứ đầu não như Trung ương Cục miền Nam (1961–1962), Khu ủy miền Đông, Ban An ninh miền Đông, Địa đạo Suối Linh...\n• Giá trị lịch sử: Căn cứ địa cách mạng trọng yếu bậc nhất của miền Đông Nam Bộ.',
+                workHeading: 'Tổng quan không gian Lịch sử – Văn hóa Chiến khu Đ',
+                fullText: '“Rừng che bộ đội, rừng vây quân thù.\nMã Đà sơn cước anh hùng tụ.”\n\nHãy bấm vào từng thẻ địa danh phía trên để xem đầy đủ thông tin lịch sử và vị trí địa lý của 11 điểm di tích trọng yếu trên Sa bàn Chiến khu Đ!'
+            }
+        ];
+
+        // --- LỘ TRÌNH 22 TRẠM CỦA HƯỚNG DẪN VIÊN (LỒNG KÍNH -> BIA VĂN MIẾU -> TRANH TƯỜNG) ---
+        const TOUR_ITINERARY = [
+            {
+                id: 'welcome',
+                title: 'Chào mừng & Hướng dẫn tham quan Bảo Tàng',
+                exhibitIdx: null,
+                waypoints: [[1.3, 12.2]],
+                face: [0, 14.5],
+                speech: 'Xin chào quý khách! Tôi là Mai Anh, hướng dẫn viên của Bảo Tàng Văn Học & Lịch Sử Đồng Nai 3D. Hôm nay tôi sẽ dẫn bạn đi lần lượt từng trạm: đầu tiên là Sa bàn trung tâm, tiếp theo là 6 lồng kính hiện vật quý, rồi đến Bia Văn Miếu Trấn Biên và toàn bộ dãy tranh chân dung các nhà văn Đồng Nai.',
+                howToView: '💡 Cách tham quan: Bạn có thể bật "🚶 Theo HDV" để nhân vật tự đi theo tôi, hoặc tự di chuyển bằng phím WASD / mũi tên, kéo chuột xoay 360° và nhấn [E] tại mỗi trạm để đọc toàn văn.'
+            },
+            {
+                id: 'saban',
+                title: 'Lồng kính Trung tâm: Sa bàn Chiến khu Đ (1:20.000)',
+                exhibitIdx: 14,
+                waypoints: [[0, 4.6]],
+                face: [0, 0],
+                speech: 'Trạm đầu tiên là khu vực trang trọng nhất ở giữa sảnh: Sa bàn Quân sự - Lịch sử Chiến khu Đ tỷ lệ 1:20.000. Bạn có thể thấy rõ địa hình rừng núi Mã Đà xanh thẫm, mặt nước Hồ Trị An ở phía Nam, dòng sông Đồng Nai, sông Bé uốn lượn cùng tuyến đường giao liên phát sáng nối các căn cứ Trung ương Cục miền Nam, Khu ủy miền Đông và Địa đạo Suối Linh.',
+                howToView: '👀 Cách xem: Hãy đi dạo quanh 4 mặt lồng kính để quan sát lá cờ bay và dòng giao liên chạy sáng, sau đó nhấn phím [E] (hoặc nút bên dưới) để bấm xem chi tiết từng điểm trong 11 địa danh!'
+            },
+            {
+                id: 'case_1',
+                title: 'Lồng kính 1: Gia Định Thành Thông Chí (Trịnh Hoài Đức)',
+                exhibitIdx: 1,
+                waypoints: [[-2.1, 7.2]],
+                face: [-3.8, 7.2],
+                speech: 'Mời bạn tiến sang lồng kính thứ nhất bên cánh trái. Đây là ấn phẩm "Gia Định Thành Thông Chí" gồm 6 quyển của Danh sĩ Trịnh Hoài Đức – người đứng đầu nhóm Gia Định Tam Gia. Bộ sách ghi chép tỉ mỉ địa lý, sông núi, sản vật và phong tục vùng đất Trấn Biên – Đồng Nai từ buổi đầu mở cõi.',
+                howToView: '👀 Cách xem: Nhìn trực diện vào tủ kính để thấy bìa sách phục dựng, nhấn [E] để đọc bài thơ "Tức sự ở Trấn Biên" của cụ Trịnh Hoài Đức.'
+            },
+            {
+                id: 'case_2',
+                title: 'Lồng kính 2: Gốm Men Xanh Trổ Thủng Biên Hòa',
+                exhibitIdx: 12,
+                waypoints: [[2.1, 7.2]],
+                face: [3.8, 7.2],
+                speech: 'Đối diện sang phía bên phải là lồng kính trưng bày hiện vật Gốm Biên Hòa truyền thống hơn 300 năm tuổi. Dòng gốm này nổi tiếng thế giới với sắc men xanh đồng trổ bông và kỹ thuật khắc chìm, trổ thủng tinh xảo từ đất sét phù sa sông Đồng Nai.',
+                howToView: '👀 Cách xem: Quan sát sắc men cổ trên bảng hiện vật trong kính, nhấn [E] để đọc bài minh ca ngợi làng nghề gốm Biên Hòa.'
+            },
+            {
+                id: 'case_3',
+                title: 'Lồng kính 3: Đặc sản văn hóa Bưởi Tân Triều',
+                exhibitIdx: 11,
+                waypoints: [[0, 4.5], [-5.6, 3.8], [-5.6, 0.2], [-11.8, 0.5]],
+                face: [-14.0, 0.5],
+                speech: 'Chúng ta đi qua cổng vòm sang Cánh Tây để xem lồng kính thứ 3: Bưởi đường lá cam Cù lao Tân Triều (huyện Vĩnh Cửu). Không chỉ là đặc sản nổi tiếng, hương hoa bưởi Tân Triều còn đi sâu vào ca dao, thơ ca xứ Biên Hòa mỗi dịp tháng Chạp về.',
+                howToView: '👀 Cách xem: Ngắm hình ảnh trái bưởi miền Nam trong lồng kính và nhấn [E] để đọc trọn bài thơ "Về Thăm Tân Triều".'
+            },
+            {
+                id: 'case_4',
+                title: 'Lồng kính 4: Thi Tướng Chiến Khu Xanh (Huỳnh Văn Nghệ)',
+                exhibitIdx: 2,
+                waypoints: [[-5.6, 0.2], [-5.6, -5.6], [-3.8, -5.4]],
+                face: [-3.8, -7.2],
+                speech: 'Bây giờ mời bạn quay lại khu trung tâm phía Bắc để xem lồng kính thứ 4: Ấn phẩm "Thi Tướng Chiến Khu Xanh" khắc họa chân dung vị tướng tài hoa Huỳnh Văn Nghệ – người vừa cầm súng giữ rừng Chiến khu Đ vừa viết nên những vần thơ hào sảng nhất miền Đông.',
+                howToView: '👀 Cách xem: Xem ấn phẩm trong lồng kính, lát nữa ở dãy tranh tường phía Bắc bạn sẽ được đọc nguyên văn bài thơ "Nhớ Bắc" nổi tiếng của ông.'
+            },
+            {
+                id: 'case_5',
+                title: 'Lồng kính 5: Kòn Trô – Văn học Đường rừng Nam Bộ',
+                exhibitIdx: 3,
+                waypoints: [[3.8, -5.4]],
+                face: [3.8, -7.2],
+                speech: 'Kế bên là lồng kính thứ 5 trưng bày bìa tập truyện ngắn "Kòn Trô" sáng tác năm 1941 của nhà văn Lý Văn Sâm – người con làng Bình Trước, Biên Hòa. Tác phẩm này đã mở ra dòng văn học đường rừng Nam Bộ đầy phóng khoáng và nghĩa hiệp.',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc đoạn mở đầu truyện "Kòn Trô" tả cảnh ghềnh đá Trị An và đại ngàn miền Đông.'
+            },
+            {
+                id: 'case_6',
+                title: 'Lồng kính 6: Sông Đồng Nai – Miền Đất Ven Sông',
+                exhibitIdx: 5,
+                waypoints: [[5.6, -5.4], [5.6, -0.2], [11.8, 0.5]],
+                face: [14.0, 0.5],
+                speech: 'Lồng kính thứ 6 bên Cánh Đông giới thiệu hình ảnh dòng sông Đồng Nai đoạn chảy qua Biên Hòa – nguồn cảm hứng xuyên suốt tiểu thuyết "Miền đất ven sông" của nhà văn Hoàng Văn Bổn, tác giả được truy tặng Giải thưởng Nhà nước về Văn học Nghệ thuật.',
+                howToView: '👀 Cách xem: Sau khi xem xong cả 6 lồng kính, mời bạn theo tôi tiến lên trục chính phía Bắc để viếng Bia Văn Miếu Trấn Biên và ngắm dãy tranh chân dung!'
+            },
+            {
+                id: 'stele',
+                title: 'Bia Đá Văn Miếu Trấn Biên (1715)',
+                exhibitIdx: 0,
+                waypoints: [[5.6, 0.2], [5.6, -9.8], [0, -9.8]],
+                face: [0, -12.5],
+                speech: 'Trước mặt chúng ta là mô hình Bia Đá Văn Miếu Trấn Biên và cặp bình gốm men xanh Biên Hòa. Văn Miếu Trấn Biên được chúa Nguyễn Phúc Chu cho lập từ năm 1715, là Văn Miếu đầu tiên ở Nam Bộ với câu khắc bất hủ: "Hiền tài là nguyên khí của quốc gia".',
+                howToView: '👀 Cách xem: Ngẩng nhìn mái ngói men xanh trên đỉnh bia và trang sách mở trên bệ gỗ, nhấn [E] để xem ảnh chụp Văn Miếu Trấn Biên thật ở Biên Hòa.'
+            },
+            {
+                id: 'wall_n1',
+                title: 'Tranh tường Bắc 1: Danh nhân Trịnh Hoài Đức',
+                exhibitIdx: 1,
+                waypoints: [[-5.6, -9.8], [-5.6, -16.0], [-11.5, -16.0]],
+                face: [-11.5, -18.55],
+                speech: 'Từ trạm này trở đi chúng ta sẽ tham quan từng bức tranh chân dung treo tường. Trên mỗi khung tranh đều có ảnh tư liệu bên trái và trích dẫn tác phẩm bên phải. Bức đầu tiên là tượng Danh nhân Trịnh Hoài Đức cùng vần thơ ngợi ca đất Trấn Biên trù phú.',
+                howToView: '👀 Cách xem: Đứng trước tranh nhìn rõ ảnh chân dung bên trái, bấm [E] nếu muốn đọc cả phần Phiên âm và Dịch thơ bài "Tức sự ở Trấn Biên".'
+            },
+            {
+                id: 'wall_n2',
+                title: 'Tranh tường Bắc 2: Thi tướng Huỳnh Văn Nghệ',
+                exhibitIdx: 2,
+                waypoints: [[-4.2, -16.0]],
+                face: [-4.2, -18.55],
+                speech: 'Bức tranh thứ 2 vinh danh nhà thơ – tướng lĩnh Huỳnh Văn Nghệ. Bốn câu thơ "Ai về xứ Bắc ta đi với / Thăm lại non sông giống Lạc Hồng / Từ thuở mang gươm đi mở cõi / Ngàn năm thương nhớ đất Thăng Long" đã trở thành tiếng lòng chung của bao thế hệ người phương Nam.',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc đầy đủ 4 khổ bài thơ "Nhớ Bắc" (sáng tác năm 1946).'
+            },
+            {
+                id: 'wall_n3',
+                title: 'Tranh tường Bắc 3: Nhà văn Lý Văn Sâm',
+                exhibitIdx: 3,
+                waypoints: [[4.2, -16.0]],
+                face: [4.2, -18.55],
+                speech: 'Bức tranh thứ 3 là chân dung Nhà văn Lý Văn Sâm (1921 – 2000). Ngoài viết văn đường rừng đặc sắc, ông còn là người giữ trọng trách Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam trong những năm tháng gian lao.',
+                howToView: '👀 Cách xem: Quan sát bức ảnh tư liệu bên trái khung tranh và nhấn [E] để xem tiểu sử chi tiết của ông.'
+            },
+            {
+                id: 'wall_n4',
+                title: 'Tranh tường Bắc 4: Nhà văn Bình Nguyên Lộc',
+                exhibitIdx: 4,
+                waypoints: [[11.5, -16.0]],
+                face: [11.5, -18.55],
+                speech: 'Khép lại dãy tranh tường Bắc là chân dung Nhà văn Bình Nguyên Lộc (Tô Văn Tuấn) – tác giả của tiểu thuyết "Đò dọc" và tập biên khảo quý giá "Thổ ngơi Đồng Nai" lưu giữ giọng nói, phong tục vùng đất mở cõi.',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc trang viết trích từ "Hương gió Đồng Nai" của ông, rồi theo tôi rẽ sang dãy tranh Cánh Đông!'
+            },
+            {
+                id: 'wall_e1',
+                title: 'Tranh tường Đông 1: Nhà văn – Nhà báo Dương Tử Giang',
+                exhibitIdx: 6,
+                waypoints: [[15.5, -15.5], [16.4, -10.5]],
+                face: [18.55, -10.5],
+                speech: 'Bức tranh đầu tiên ở Cánh Đông tôn vinh Nhà văn – Nhà báo liệt sĩ Dương Tử Giang. Ngòi bút của ông luôn gắn liền với nỗi đau và khát vọng tự do của nhân dân, trước khi ông anh dũng hy sinh trong cuộc phá khám Tân Hiệp tại Biên Hòa năm 1956.',
+                howToView: '👀 Cách xem: Ngắm ảnh chân dung liệt sĩ Dương Tử Giang bên trái và nhấn [E] để đọc tuyên ngôn nghệ thuật chiến đấu của ông.'
+            },
+            {
+                id: 'wall_e2',
+                title: 'Tranh tường Đông 2: Nhà văn Khôi Vũ (Nguyễn Thái Hải)',
+                exhibitIdx: 8,
+                waypoints: [[16.4, -2.5]],
+                face: [18.55, -2.5],
+                speech: 'Tiếp theo là chân dung Nhà văn Khôi Vũ – cây bút văn xuôi chủ lực của văn học Đồng Nai thời kỳ Đổi mới. Tác phẩm "Lời nguyền hai trăm năm" của ông từng đoạt Giải thưởng Hội Nhà văn Việt Nam năm 1990.',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc trích đoạn "Lời nguyền hai trăm năm" nói về cuộc đối thoại giữa lịch sử 300 năm Biên Hòa và hiện tại.'
+            },
+            {
+                id: 'wall_e3',
+                title: 'Tranh tường Đông 3: Nhà văn nữ Thu Trân',
+                exhibitIdx: 9,
+                waypoints: [[16.4, 5.5]],
+                face: [18.55, 5.5],
+                speech: 'Bức tranh tiếp theo giới thiệu gương mặt nữ văn sĩ tiêu biểu của Đồng Nai: Nhà văn Thu Trân. Văn chương của chị dịu dàng, tinh tế, trân trọng những mảng ký ức bình dị bên vườn bưởi xanh giữa nhịp sống đô thị công nghiệp Biên Hòa.',
+                howToView: '👀 Cách xem: Nhấn [E] để xem ảnh bìa tập truyện "Đường bong bóng bay" và đọc tản văn "Mùa hoa bưởi ven sông".'
+            },
+            {
+                id: 'wall_e4',
+                title: 'Tranh tường Đông 4: Nhà văn Nguyễn Một',
+                exhibitIdx: 10,
+                waypoints: [[16.4, 12.5]],
+                face: [18.55, 12.5],
+                speech: 'Cuối dãy tường Đông là chân dung Nhà văn Nguyễn Một – tác giả hơn 20 đầu sách văn xuôi gắn bó nhiều thập kỷ với Đồng Nai. Tiểu thuyết "Từ giờ thứ sáu đến giờ thứ chín" của ông mang thông điệp sâu sắc về tình người và lòng hướng thiện sau chiến tranh.',
+                howToView: '👀 Cách xem: Nhấn [E] để xem chi tiết sự nghiệp sáng tác của nhà văn Nguyễn Một, rồi cùng tôi băng qua hành lang Nam sang Cánh Tây!'
+            },
+            {
+                id: 'wall_w1',
+                title: 'Tranh tường Tây 1: Rừng Già Mã Đà Trong Trang Viết',
+                exhibitIdx: 13,
+                waypoints: [[16.0, 15.8], [-16.0, 15.8], [-16.4, 12.5]],
+                face: [-18.55, 12.5],
+                speech: 'Chúng ta đã sang tới Cánh Tây. Bức tranh đầu tiên là ảnh chụp Rừng nguyên sinh Mã Đà thuộc Chiến khu Đ. Chính dưới tán rừng cổ thụ này, bao trang nhật ký chiến trường và vần thơ hào hùng đã ra đời dưới ánh đèn dầu trong hầm địa đạo.',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc toàn văn Khúc tráng ca "Mã Đà Sơn Cước".'
+            },
+            {
+                id: 'wall_w2',
+                title: 'Tranh tường Tây 2: Hương Bưởi Tân Triều Trong Thi Ca',
+                exhibitIdx: 11,
+                waypoints: [[-16.4, 5.5]],
+                face: [-18.55, 5.5],
+                speech: 'Bức tranh thứ 2 bên Cánh Tây tôn vinh vẻ đẹp vườn bưởi Tân Triều trên trang thơ Đồng Nai: "Tháng chạp hoa bưởi trắng vườn / Hương bay theo gió vấn vương áo dài".',
+                howToView: '👀 Cách xem: Nhấn [E] để xem toàn bộ bài thơ "Về Thăm Tân Triều".'
+            },
+            {
+                id: 'wall_w3',
+                title: 'Tranh tường Tây 3: Ca Dao & Hò Sông Nước Đồng Nai',
+                exhibitIdx: 7,
+                waypoints: [[-16.4, -2.5]],
+                face: [-18.55, -2.5],
+                speech: 'Đây là bức tranh dòng Sông Đồng Nai gắn với kho tàng văn học dân gian miền Đông: "Đồng Nai gạo trắng nước trong / Ai đi đến đó lòng không muốn về".',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc tuyển tập 5 câu ca dao tiêu biểu nhất ngợi ca đất và người Đồng Nai.'
+            },
+            {
+                id: 'wall_w4',
+                title: 'Tranh tường Tây 4: Nhà văn Hoàng Văn Bổn',
+                exhibitIdx: 5,
+                waypoints: [[-16.4, -10.5]],
+                face: [-18.55, -10.5],
+                speech: 'Bức tranh cuối cùng trên tường Tây là chân dung Nhà văn Hoàng Văn Bổn (1928 – 2006) – người con Biên Hòa đã khắc họa sinh động khí phách người dân đất đỏ và sông Đồng Nai qua "Miền đất ven sông", "Lũy hoa", "Hàm Rồng".',
+                howToView: '👀 Cách xem: Nhấn [E] để đọc trọn đoạn văn "Miền Đất Ven Sông" trước khi chúng ta quay lại Sảnh Chính!'
+            },
+            {
+                id: 'farewell',
+                title: 'Kết thúc hành trình tham quan cùng HDV',
+                exhibitIdx: null,
+                waypoints: [[-15.5, -15.5], [-5.6, -15.5], [-5.6, 11.5], [0, 11.5]],
+                face: [0, 14.5],
+                speech: 'Chuyến tham quan trọn vẹn 22 điểm từ Sa bàn Chiến khu Đ, 6 lồng kính hiện vật đến toàn bộ các bức tranh danh nhân Văn học Đồng Nai đến đây xin khép lại! Cảm ơn bạn đã đồng hành cùng Mai Anh.',
+                howToView: '✨ Gợi ý: Bạn có thể bấm "Tự đi ✕" để tự do dạo lại góc yêu thích, thử nút ánh sáng "🌅 Hoàng hôn" hoặc "🏮 Đêm đèn lồng" ở góc trên bên phải!'
+            }
+        ];
+
+        // --- BIẾN TOÀN CỤC ---
+        let scene, camera, renderer, clock;
+        let playerGroup, playerParts = {};
+        let selectedGender = 'male';
+        let selectedEntryMode = 'guided';
+        let colliders = [];
+        let exhibitSpots = [];
+        let galleryLights = [];
+        let ambientLight, sunLight, hemiLight, skylightMat;
+        let currentNearestExhibit = null;
+        let isModalOpen = false;
+        let museumStarted = false;
+
+        const saBanAnim = { flags: [], beacons: [], routeMats: [], waterMesh: null, waterBaseLevel: 0.65 };
+
+        const playerState = {
+            position: new THREE.Vector3(0, 0, 14.5),
+            velocity: new THREE.Vector3(0, 0, 0),
+            rotationY: Math.PI,
+            isGrounded: true, isMoving: false, isRunning: false, animTime: 0
+        };
+
+        const cameraState = {
+            yaw: 0, pitch: 0.24, distance: 5.2, minDistance: 2.2, maxDistance: 10.5,
+            isFirstPerson: false, isDragging: false, lastMouseX: 0, lastMouseY: 0
+        };
+
+        // --- TRẠNG THÁI HƯỚNG DẪN VIÊN 3D ---
+        let guideGroup, guideParts = {}, guideHaloRing, guideTargetBeacon;
+        const guideState = {
+            active: false,
+            paused: false,
+            autoFollow: true,
+            voiceEnabled: false,
+            stationIndex: 0,
+            waypointIndex: 0,
+            phase: 'idle', // 'walking' | 'speaking' | 'idle'
+            position: new THREE.Vector3(1.3, 0, 12.2),
+            rotationY: 0,
+            animTime: 0,
+            speakTimer: 0,
+            walkSpeed: 4.1
+        };
+
+        const activeCodes = new Set();
+        const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
+        const joystickInput = { x: 0, y: 0, active: false };
+
+        // --- KHỞI TẠO CHÍNH ---
+        window.onload = async function () {
+            try {
+                await Promise.all([
+                    document.fonts.load('700 36px "Merriweather"'),
+                    document.fonts.load('400 22px "Merriweather"'),
+                    document.fonts.load('600 20px "Be Vietnam Pro"'),
+                    document.fonts.ready
+                ]);
+            } catch (e) { console.warn('Font preload fallback', e); }
+
+            initScene();
+            buildDongNaiMuseumArchitecture();
+            buildDongNaiExhibitsAndGlassCases();
+            buildTourGuide3D();
+            setupInputs();
+
+            spawnPlayerModel('male');
+
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.classList.add('hidden'), 500);
+                document.getElementById('character-select-screen').classList.remove('hidden');
+            }, 400);
+
+            animate();
+        };
+
+        // ============================================================================
+        // 1. TẢI ẢNH THẬT TỪ INTERNET (HÀNG ĐỢI CHỐNG LAG + TIMEOUT + ĐA PROXY CORS)
+        // ============================================================================
+        const IMAGE_LOAD_CACHE = new Map();
+        const imageQueue = [];
+        let activeImageLoads = 0;
+        const MAX_CONCURRENT_IMAGE_LOADS = 4;
+
+        function pumpImageQueue() {
+            while (activeImageLoads < MAX_CONCURRENT_IMAGE_LOADS && imageQueue.length > 0) {
+                const task = imageQueue.shift();
+                activeImageLoads++;
+                task(() => { activeImageLoads--; pumpImageQueue(); });
+            }
+        }
+
+        function buildCorsCandidateList(primaryUrl, fallbackUrl, extraFallbackUrl) {
+            const list = [];
+            [primaryUrl, fallbackUrl, extraFallbackUrl].filter(Boolean).forEach(u => {
+                if (u.includes('upload.wikimedia.org')) {
+                    list.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=720&output=jpg`);
+                    list.push(u);
+                } else {
+                    list.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=720&output=jpg`);
+                    list.push(u);
+                    list.push(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`);
+                    list.push(`https://corsproxy.io/?${encodeURIComponent(u)}`);
+                }
+            });
+            return [...new Set(list)];
+        }
+
+        function buildModalCandidateList(primaryUrl, fallbackUrl, extraFallbackUrl) {
+            const list = [];
+            [primaryUrl, fallbackUrl, extraFallbackUrl].filter(Boolean).forEach(u => {
+                list.push(u);
+                list.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=800&output=jpg`);
+            });
+            return [...new Set(list)];
+        }
+
+        function loadCorsImageForTexture(urls, onLoaded, onFailed) {
+            const cacheKey = urls[0] || '';
+            if (IMAGE_LOAD_CACHE.has(cacheKey)) {
+                const cached = IMAGE_LOAD_CACHE.get(cacheKey);
+                if (cached.status === 'ok') onLoaded(cached.img);
+                else if (cached.status === 'fail') { if (onFailed) onFailed(); }
+                else cached.waiters.push({ onLoaded, onFailed });
+                return;
+            }
+
+            const entry = { status: 'loading', img: null, waiters: [{ onLoaded, onFailed }] };
+            IMAGE_LOAD_CACHE.set(cacheKey, entry);
+
+            imageQueue.push((doneQueue) => {
+                let idx = 0;
+                const finishSuccess = (img) => {
+                    entry.status = 'ok'; entry.img = img;
+                    entry.waiters.forEach(w => w.onLoaded(img));
+                    entry.waiters = []; doneQueue();
+                };
+                const finishFail = () => {
+                    entry.status = 'fail';
+                    entry.waiters.forEach(w => w.onFailed && w.onFailed());
+                    entry.waiters = []; doneQueue();
+                };
+                const tryNext = () => {
+                    if (idx >= urls.length) { finishFail(); return; }
+                    const url = urls[idx++];
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.referrerPolicy = 'no-referrer';
+                    let settled = false;
+
+                    const timer = setTimeout(() => {
+                        if (settled) return;
+                        settled = true; img.src = ''; tryNext();
+                    }, 6000);
+
+                    img.onload = () => {
+                        if (settled) return;
+                        settled = true; clearTimeout(timer);
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) finishSuccess(img);
+                        else tryNext();
+                    };
+                    img.onerror = () => {
+                        if (settled) return;
+                        settled = true; clearTimeout(timer); tryNext();
+                    };
+                    img.src = url;
+                };
+                tryNext();
+            });
+            pumpImageQueue();
+        }
+
+        function drawImageCover(ctx, img, x, y, w, h, verticalBias = 0.22) {
+            const imgRatio = img.naturalWidth / img.naturalHeight;
+            const boxRatio = w / h;
+            let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+            if (imgRatio > boxRatio) {
+                sw = img.naturalHeight * boxRatio;
+                sx = (img.naturalWidth - sw) / 2;
+            } else {
+                sh = img.naturalWidth / boxRatio;
+                sy = (img.naturalHeight - sh) * verticalBias;
+            }
+            ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        }
+
+        function setModalImageWithFallback(imgEl, urls) {
+            const validUrls = urls.filter(Boolean);
+            let idx = 0;
+            imgEl.onerror = () => {
+                idx++;
+                if (idx < validUrls.length) imgEl.src = validUrls[idx];
+                else imgEl.onerror = null;
+            };
+            if (validUrls.length > 0) {
+                imgEl.referrerPolicy = 'no-referrer';
+                imgEl.src = validUrls[0];
+            }
+        }
+
+        // ============================================================================
+        // 2. MÔ HÌNH ÁO DÀI ĐỎ SAO VÀNG (KHÁCH) & ÁO DÀI XANH NGỌC (HƯỚNG DẪN VIÊN)
+        // ============================================================================
+        function drawStar(ctx, cx, cy, spikes, outerRadius, innerRadius, fillColor, strokeColor) {
+            let rot = (Math.PI / 2) * 3;
+            const step = Math.PI / spikes;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerRadius);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+                rot += step;
+            }
+            ctx.lineTo(cx, cy - outerRadius);
+            ctx.closePath();
+            ctx.fillStyle = fillColor;
+            ctx.fill();
+            if (strokeColor) { ctx.lineWidth = 3; ctx.strokeStyle = strokeColor; ctx.stroke(); }
+            ctx.restore();
+        }
+
+        function createAoDaiTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0, '#dc2626'); grad.addColorStop(0.5, '#c81e1e'); grad.addColorStop(1, '#b91c1c');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 512);
+            ctx.fillStyle = '#991b1b'; ctx.fillRect(0, 0, 512, 26);
+            drawStar(ctx, 256, 225, 5, 118, 46, '#fde047', '#eab308');
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function createGuideAoDaiTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0, '#0d9488'); grad.addColorStop(0.6, '#0f766e'); grad.addColorStop(1, '#115e59');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 512);
+            // Cổ áo viền vàng + Bảng tên Hướng dẫn viên
+            ctx.fillStyle = '#fbbf24'; ctx.fillRect(0, 0, 512, 28);
+            ctx.fillStyle = '#7f1d1d'; ctx.fillRect(285, 130, 145, 58);
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4; ctx.strokeRect(285, 130, 145, 58);
+            ctx.fillStyle = '#fef3c7'; ctx.font = 'bold 24px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('HDV', 357, 168);
+            // Hoa sen vàng thêu nhẹ
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(256, 300, 62, 0, Math.PI * 2); ctx.stroke();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createNonLaRedTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#dc2626'; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = 'rgba(127, 29, 29, 0.35)'; ctx.lineWidth = 3;
+            for (let r = 30; r < 256; r += 22) { ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke(); }
+            drawStar(ctx, 256, 256, 5, 105, 42, '#ffffff', '#e2e8f0');
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createAoDaiCharacterModel(gender) {
+            const isFemale = gender === 'female';
+            const group = new THREE.Group();
+            const parts = {};
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde0c6, roughness: 0.5 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0x1c120e : 0x0f172a, roughness: 0.65 });
+            const aoDaiPlainMat = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.42 });
+            const aoDaiChestMat = new THREE.MeshStandardMaterial({ map: createAoDaiTexture(), roughness: 0.4 });
+            const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0xfacc15 : 0xf8fafc, roughness: isFemale ? 0.35 : 0.5 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: isFemale ? 0xfef3c7 : 0xf8fafc, roughness: 0.4 });
+
+            const bodyPivot = new THREE.Group();
+            bodyPivot.position.y = 0.78;
+            group.add(bodyPivot);
+            parts.bodyPivot = bodyPivot;
+
+            const torsoW = isFemale ? 0.44 : 0.52;
+            const torsoD = isFemale ? 0.25 : 0.29;
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(torsoW, 0.64, torsoD),
+                [aoDaiPlainMat, aoDaiPlainMat, aoDaiPlainMat, aoDaiPlainMat, aoDaiChestMat, aoDaiPlainMat]
+            );
+            torso.position.y = 0.32; torso.castShadow = true;
+            bodyPivot.add(torso);
+
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(isFemale ? 0.11 : 0.13, isFemale ? 0.12 : 0.14, 0.09, 16), aoDaiPlainMat);
+            collar.position.y = 0.67;
+            bodyPivot.add(collar);
+
+            const flapLength = isFemale ? 0.66 : 0.56;
+            const flapWidth = isFemale ? 0.43 : 0.48;
+
+            const frontFlapPivot = new THREE.Group();
+            frontFlapPivot.position.set(0, 0.02, torsoD / 2 - 0.01);
+            const frontFlap = new THREE.Mesh(new THREE.BoxGeometry(flapWidth, flapLength, 0.03), aoDaiPlainMat);
+            frontFlap.position.y = -flapLength / 2; frontFlap.castShadow = true;
+            frontFlapPivot.add(frontFlap);
+            if (!isFemale) {
+                const sideStripe = new THREE.Mesh(new THREE.BoxGeometry(0.032, flapLength, 0.036), whiteTrimMat);
+                sideStripe.position.set(flapWidth / 2 - 0.015, -flapLength / 2, 0);
+                frontFlapPivot.add(sideStripe);
+            }
+            bodyPivot.add(frontFlapPivot);
+            parts.frontFlap = frontFlapPivot;
+
+            const backFlapPivot = new THREE.Group();
+            backFlapPivot.position.set(0, 0.02, -torsoD / 2 + 0.01);
+            const backFlap = new THREE.Mesh(new THREE.BoxGeometry(flapWidth, flapLength, 0.03), aoDaiPlainMat);
+            backFlap.position.y = -flapLength / 2; backFlap.castShadow = true;
+            backFlapPivot.add(backFlap);
+            bodyPivot.add(backFlapPivot);
+            parts.backFlap = backFlapPivot;
+
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 0.9;
+            bodyPivot.add(headGroup);
+            parts.head = headGroup;
+
+            const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e1b18 });
+            [-0.095, 0.095].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.02), eyeMat);
+                eye.position.set(ex, 0.02, 0.212);
+                headGroup.add(eye);
+            });
+            const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: isFemale ? 0xdc2626 : 0xb45309 }));
+            mouth.position.set(0, -0.095, 0.212);
+            headGroup.add(mouth);
+
+            if (isFemale) {
+                const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), hairMat);
+                hairTop.position.y = 0.18; headGroup.add(hairTop);
+                const bangL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.06), hairMat);
+                bangL.position.set(-0.13, 0.12, 0.21); bangL.rotation.z = 0.2; headGroup.add(bangL);
+                const bangR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.06), hairMat);
+                bangR.position.set(0.13, 0.12, 0.21); bangR.rotation.z = -0.2; headGroup.add(bangR);
+                const longHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.14), hairMat);
+                longHairBack.position.set(0, -0.14, -0.2); longHairBack.castShadow = true; headGroup.add(longHairBack);
+                [-0.2, 0.2].forEach(hx => {
+                    const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.38, 0.12), hairMat);
+                    sideLock.position.set(hx, -0.08, 0.02); headGroup.add(sideLock);
+                });
+            } else {
+                const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.45), hairMat);
+                hairTop.position.set(0, 0.19, -0.01); headGroup.add(hairTop);
+                const hairPompadour = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.16), hairMat);
+                hairPompadour.position.set(0, 0.24, 0.14); hairPompadour.rotation.x = -0.15; headGroup.add(hairPompadour);
+                const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.12), hairMat);
+                hairBack.position.set(0, 0.05, -0.18); headGroup.add(hairBack);
+            }
+
+            function createArm(isLeft) {
+                const armPivot = new THREE.Group();
+                const offsetX = isFemale ? 0.3 : 0.34;
+                armPivot.position.set(isLeft ? -offsetX : offsetX, 0.58, 0);
+                const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.14), aoDaiPlainMat);
+                sleeve.position.y = -0.21; sleeve.castShadow = true; armPivot.add(sleeve);
+                const hand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.12), skinMat);
+                hand.position.y = -0.47; hand.castShadow = true; armPivot.add(hand);
+
+                if (isFemale && isLeft) {
+                    const nonLaGroup = new THREE.Group();
+                    nonLaGroup.position.set(-0.08, -0.5, 0.05);
+                    nonLaGroup.rotation.z = Math.PI / 2.2; nonLaGroup.rotation.y = 0.3;
+                    const hatCone = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.28, 0.13, 24, 1, true),
+                        new THREE.MeshStandardMaterial({ map: createNonLaRedTexture(), side: THREE.DoubleSide, roughness: 0.55 })
+                    );
+                    nonLaGroup.add(hatCone);
+                    armPivot.add(nonLaGroup);
+                }
+                bodyPivot.add(armPivot);
+                return armPivot;
+            }
+            parts.leftArm = createArm(true);
+            parts.rightArm = createArm(false);
+
+            function createLeg(isLeft) {
+                const legPivot = new THREE.Group();
+                const legOffsetX = isFemale ? 0.11 : 0.13;
+                legPivot.position.set(isLeft ? -legOffsetX : legOffsetX, 0.78, 0);
+                const legMesh = new THREE.Mesh(new THREE.BoxGeometry(isFemale ? 0.19 : 0.2, 0.67, 0.21), pantsMat);
+                legMesh.position.y = -0.335; legMesh.castShadow = true; legPivot.add(legMesh);
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.11, 0.28), shoeMat);
+                shoe.position.set(0, -0.72, 0.035); shoe.castShadow = true; legPivot.add(shoe);
+                group.add(legPivot);
+                return legPivot;
+            }
+            parts.leftLeg = createLeg(true);
+            parts.rightLeg = createLeg(false);
+
+            const shadowDisc = new THREE.Mesh(
+                new THREE.CircleGeometry(0.42, 24),
+                new THREE.MeshBasicMaterial({ color: 0x1a0f0a, transparent: true, opacity: 0.28 })
+            );
+            shadowDisc.rotation.x = -Math.PI / 2; shadowDisc.position.y = 0.015;
+            group.add(shadowDisc);
+            parts.shadowDisc = shadowDisc;
+
+            return { group, parts };
+        }
+
+        // --- XÂY DỰNG NHÂN VẬT HƯỚNG DẪN VIÊN DU LỊCH 3D ---
+        function buildTourGuide3D() {
+            guideGroup = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde0c6, roughness: 0.5 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1c120e, roughness: 0.65 });
+            const tealMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.42 });
+            const tealChestMat = new THREE.MeshStandardMaterial({ map: createGuideAoDaiTexture(), roughness: 0.4 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 });
+
+            const bodyPivot = new THREE.Group();
+            bodyPivot.position.y = 0.78;
+            guideGroup.add(bodyPivot);
+            guideParts.bodyPivot = bodyPivot;
+
+            const torso = new THREE.Mesh(
+                new THREE.BoxGeometry(0.44, 0.64, 0.25),
+                [tealMat, tealMat, tealMat, tealMat, tealChestMat, tealMat]
+            );
+            torso.position.y = 0.32; torso.castShadow = true;
+            bodyPivot.add(torso);
+
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.09, 16), goldMat);
+            collar.position.y = 0.67; bodyPivot.add(collar);
+
+            const frontFlapPivot = new THREE.Group();
+            frontFlapPivot.position.set(0, 0.02, 0.115);
+            const fFlap = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.66, 0.03), tealMat);
+            fFlap.position.y = -0.33; fFlap.castShadow = true;
+            frontFlapPivot.add(fFlap); bodyPivot.add(frontFlapPivot);
+            guideParts.frontFlap = frontFlapPivot;
+
+            const backFlapPivot = new THREE.Group();
+            backFlapPivot.position.set(0, 0.02, -0.115);
+            const bFlap = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.66, 0.03), tealMat);
+            bFlap.position.y = -0.33; bFlap.castShadow = true;
+            backFlapPivot.add(bFlap); bodyPivot.add(backFlapPivot);
+            guideParts.backFlap = backFlapPivot;
+
+            // Đầu & Tóc búi gọn có trâm vàng
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 0.9; bodyPivot.add(headGroup);
+            guideParts.head = headGroup;
+
+            const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.41, 0.41), skinMat);
+            headMesh.castShadow = true; headGroup.add(headMesh);
+            [-0.09, 0.09].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.065, 0.02), new THREE.MeshBasicMaterial({ color: 0x1c1917 }));
+                eye.position.set(ex, 0.02, 0.207); headGroup.add(eye);
+            });
+            const smile = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0xe11d48 }));
+            smile.position.set(0, -0.095, 0.207); headGroup.add(smile);
+
+            const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.44), hairMat);
+            hairTop.position.y = 0.17; headGroup.add(hairTop);
+            const bun = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), hairMat);
+            bun.position.set(0, 0.08, -0.24); headGroup.add(bun);
+            const hairPin = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 8), goldMat);
+            hairPin.rotation.z = 0.4; hairPin.position.set(0, 0.1, -0.25); headGroup.add(hairPin);
+
+            // Tay trái cầm micro nhỏ, tay phải cầm cờ dẫn đoàn
+            const leftArm = new THREE.Group();
+            leftArm.position.set(-0.3, 0.58, 0);
+            const lSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.13), tealMat);
+            lSleeve.position.y = -0.21; lSleeve.castShadow = true; leftArm.add(lSleeve);
+            const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.11), skinMat);
+            lHand.position.y = -0.46; leftArm.add(lHand);
+            const micHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            micHandle.rotation.x = Math.PI / 3; micHandle.position.set(0.02, -0.49, 0.08); leftArm.add(micHandle);
+            const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), goldMat);
+            micHead.position.set(0.02, -0.44, 0.16); leftArm.add(micHead);
+            bodyPivot.add(leftArm);
+            guideParts.leftArm = leftArm;
+
+            const rightArm = new THREE.Group();
+            rightArm.position.set(0.3, 0.58, 0);
+            const rSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.13), tealMat);
+            rSleeve.position.y = -0.21; rSleeve.castShadow = true; rightArm.add(rSleeve);
+            const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, 0.11), skinMat);
+            rHand.position.y = -0.46; rightArm.add(rHand);
+            // Cờ dẫn đoàn nhỏ cầm tay
+            const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.95, 8), goldMat);
+            staff.position.set(0, -0.18, 0.12); staff.rotation.x = 0.25; rightArm.add(staff);
+            const tourFlag = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.36, 0.24),
+                new THREE.MeshBasicMaterial({ map: createFlagTexture(), side: THREE.DoubleSide })
+            );
+            tourFlag.position.set(0, 0.18, 0.36); tourFlag.rotation.y = Math.PI / 2; rightArm.add(tourFlag);
+            bodyPivot.add(rightArm);
+            guideParts.rightArm = rightArm;
+
+            // Chân
+            function createGuideLeg(isLeft) {
+                const legPivot = new THREE.Group();
+                legPivot.position.set(isLeft ? -0.11 : 0.11, 0.78, 0);
+                const legMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.67, 0.2), pantsMat);
+                legMesh.position.y = -0.335; legMesh.castShadow = true; legPivot.add(legMesh);
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.26), goldMat);
+                shoe.position.set(0, -0.72, 0.03); legPivot.add(shoe);
+                guideGroup.add(legPivot);
+                return legPivot;
+            }
+            guideParts.leftLeg = createGuideLeg(true);
+            guideParts.rightLeg = createGuideLeg(false);
+
+            // Vòng sáng định vị dưới chân HDV
+            guideHaloRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.52, 0.65, 32),
+                new THREE.MeshBasicMaterial({ color: 0x2dd4bf, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+            );
+            guideHaloRing.rotation.x = -Math.PI / 2;
+            guideHaloRing.position.y = 0.025;
+            guideGroup.add(guideHaloRing);
+
+            // Biển hiệu nổi nhỏ phía trên đầu HDV ("HDV")
+            const badgeCanvas = document.createElement('canvas');
+            badgeCanvas.width = 256; badgeCanvas.height = 72;
+            const bctx = badgeCanvas.getContext('2d');
+            bctx.fillStyle = 'rgba(13, 148, 136, 0.92)';
+            bctx.fillRect(4, 4, 248, 64);
+            bctx.strokeStyle = '#fbbf24'; bctx.lineWidth = 4; bctx.strokeRect(4, 4, 248, 64);
+            bctx.fillStyle = '#fef3c7'; bctx.font = 'bold 26px "Be Vietnam Pro", sans-serif'; bctx.textAlign = 'center';
+            bctx.fillText('HDV MAI ANH', 128, 45);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(badgeCanvas) }));
+            sprite.scale.set(1.25, 0.35, 1);
+            sprite.position.set(0, 2.28, 0);
+            guideGroup.add(sprite);
+
+            guideGroup.position.copy(guideState.position);
+            guideGroup.visible = false;
+            scene.add(guideGroup);
+
+            // Đèn cột định vị tại điểm HDV sắp đến
+            guideTargetBeacon = new THREE.Mesh(
+                new THREE.RingGeometry(0.4, 0.55, 28),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
+            );
+            guideTargetBeacon.rotation.x = -Math.PI / 2;
+            guideTargetBeacon.position.y = 0.03;
+            guideTargetBeacon.visible = false;
+            scene.add(guideTargetBeacon);
+        }
+
+        function spawnPlayerModel(gender) {
+            selectedGender = gender;
+            if (playerGroup) scene.remove(playerGroup);
+            const built = createAoDaiCharacterModel(gender);
+            playerGroup = built.group;
+            playerParts = built.parts;
+            playerGroup.position.copy(playerState.position);
+            playerGroup.rotation.y = playerState.rotationY;
+            scene.add(playerGroup);
+        }
+
+        function previewGenderInScene(gender) {
+            spawnPlayerModel(gender);
+            document.getElementById('opt-male').classList.toggle('selected', gender === 'male');
+            document.getElementById('opt-female').classList.toggle('selected', gender === 'female');
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function selectEntryTourMode(mode) {
+            selectedEntryMode = mode;
+            document.getElementById('mode-guided').classList.toggle('selected-teal', mode === 'guided');
+            document.getElementById('mode-free').classList.toggle('selected', mode === 'free');
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function enterMuseum() {
+            museumStarted = true;
+            document.getElementById('character-select-screen').classList.add('hidden');
+            document.getElementById('museum-hud').classList.remove('hidden');
+            const hint = document.getElementById('desktop-hint');
+            hint.classList.remove('hidden');
+            hint.classList.add('sm:flex');
+
+            playerState.position.set(0, 0, 14.5);
+            playerState.rotationY = Math.PI;
+            cameraState.yaw = 0;
+            cameraState.pitch = 0.24;
+            cameraState.distance = 5.4;
+
+            if (selectedEntryMode === 'guided') {
+                startGuidedTour(0);
+            } else {
+                stopGuidedTour();
+            }
+
+            if (document.activeElement) document.activeElement.blur();
+            window.focus();
+        }
+
+        function openCharacterSwitcher() {
+            if (isModalOpen) closeExhibitModal();
+            museumStarted = false;
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            document.getElementById('character-select-screen').classList.remove('hidden');
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        // ============================================================================
+        // 3. LOGIC ĐIỀU KHIỂN HƯỚNG DẪN VIÊN DU LỊCH 3D
+        // ============================================================================
+        function startGuidedTour(stationIdx = 0) {
+            guideState.active = true;
+            guideState.paused = false;
+            guideGroup.visible = true;
+            document.getElementById('tour-guide-panel').classList.remove('hidden');
+            document.getElementById('btn-guide-label').textContent = 'Đang đi với HDV';
+            document.getElementById('btn-toggle-guide').classList.add('active');
+
+            if (stationIdx === 0) {
+                guideState.position.set(1.3, 0, 12.2);
+                guideGroup.position.copy(guideState.position);
+            }
+            goToTourStation(stationIdx);
+        }
+
+        function stopGuidedTour() {
+            guideState.active = false;
+            guideState.phase = 'idle';
+            if (guideGroup) guideGroup.visible = false;
+            if (guideTargetBeacon) guideTargetBeacon.visible = false;
+            document.getElementById('tour-guide-panel').classList.add('hidden');
+            document.getElementById('btn-guide-label').textContent = 'Gọi Hướng dẫn viên';
+            document.getElementById('btn-toggle-guide').classList.remove('active');
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+        }
+
+        function toggleGuidedTourFromHud() {
+            if (guideState.active) stopGuidedTour();
+            else startGuidedTour(0);
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function goToTourStation(idx) {
+            if (idx < 0) idx = 0;
+            if (idx >= TOUR_ITINERARY.length) idx = 0;
+
+            guideState.stationIndex = idx;
+            guideState.waypointIndex = 0;
+            guideState.paused = false;
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+
+            const station = TOUR_ITINERARY[idx];
+            const firstWp = station.waypoints[0];
+            const distToFirst = Math.hypot(firstWp[0] - guideState.position.x, firstWp[1] - guideState.position.z);
+
+            if (distToFirst < 0.25 && station.waypoints.length === 1) {
+                arriveAtTourStation();
+            } else {
+                guideState.phase = 'walking';
+                const lastWp = station.waypoints[station.waypoints.length - 1];
+                guideTargetBeacon.position.set(lastWp[0], 0.03, lastWp[1]);
+                guideTargetBeacon.visible = true;
+                updateTourPanelUI(true);
+            }
+        }
+
+        function arriveAtTourStation() {
+            guideState.phase = 'speaking';
+            guideState.speakTimer = 0;
+            guideTargetBeacon.visible = false;
+            updateTourPanelUI(false);
+
+            const station = TOUR_ITINERARY[guideState.stationIndex];
+            speakVietnamese(station.speech);
+        }
+
+        function updateTourPanelUI(isWalking) {
+            const idx = guideState.stationIndex;
+            const st = TOUR_ITINERARY[idx];
+
+            document.getElementById('guide-station-badge').textContent = `Trạm ${idx + 1} / ${TOUR_ITINERARY.length}`;
+            document.getElementById('guide-station-title').textContent = st.title;
+            document.getElementById('guide-status-pill').textContent = guideState.paused
+                ? 'Đã tạm dừng'
+                : (isWalking ? 'Đang dẫn đường...' : 'Đang thuyết minh');
+
+            document.getElementById('guide-speech-text').textContent = isWalking
+                ? `Mời bạn đi theo Mai Anh tới trạm tiếp theo: "${st.title}"...`
+                : st.speech;
+            document.getElementById('guide-how-to-view').textContent = st.howToView;
+
+            document.getElementById('btn-guide-pause').textContent = guideState.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+
+            const detailBtn = document.getElementById('btn-guide-open-detail');
+            if (st.exhibitIdx !== null && st.exhibitIdx !== undefined) {
+                detailBtn.classList.remove('hidden');
+            } else {
+                detailBtn.classList.add('hidden');
+            }
+        }
+
+        function nextTourStation() {
+            if (guideState.stationIndex + 1 < TOUR_ITINERARY.length) {
+                goToTourStation(guideState.stationIndex + 1);
+            } else {
+                goToTourStation(0);
+            }
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function prevTourStation() {
+            if (guideState.stationIndex > 0) {
+                // Đặt lại vị trí HDV ngay trước trạm lùi cho mượt, tránh đi xuyên vật cản
+                const targetSt = TOUR_ITINERARY[guideState.stationIndex - 1];
+                const lastWp = targetSt.waypoints[targetSt.waypoints.length - 1];
+                guideState.position.set(lastWp[0], 0, lastWp[1]);
+                guideGroup.position.copy(guideState.position);
+                goToTourStation(guideState.stationIndex - 1);
+            }
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function toggleTourPause() {
+            guideState.paused = !guideState.paused;
+            if (guideState.paused && window.speechSynthesis) window.speechSynthesis.cancel();
+            updateTourPanelUI(guideState.phase === 'walking');
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function toggleAutoFollow() {
+            guideState.autoFollow = !guideState.autoFollow;
+            const btn = document.getElementById('btn-auto-follow');
+            btn.textContent = guideState.autoFollow ? '🚶 Theo HDV: Bật' : '🚶 Theo HDV: Tắt';
+            btn.classList.toggle('active', guideState.autoFollow);
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function toggleVoiceNarration() {
+            guideState.voiceEnabled = !guideState.voiceEnabled;
+            const btn = document.getElementById('btn-voice-toggle');
+            btn.textContent = guideState.voiceEnabled ? '🔊 Tiếng: Bật' : '🔇 Tiếng';
+            btn.classList.toggle('active', guideState.voiceEnabled);
+            if (!guideState.voiceEnabled && window.speechSynthesis) {
+                window.speechSynthesis.cancel();
+            } else if (guideState.voiceEnabled && guideState.phase === 'speaking') {
+                speakVietnamese(TOUR_ITINERARY[guideState.stationIndex].speech);
+            }
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function speakVietnamese(text) {
+            if (!guideState.voiceEnabled || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'vi-VN';
+            utter.rate = 1.02;
+            const voices = window.speechSynthesis.getVoices();
+            const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+            if (viVoice) utter.voice = viVoice;
+            window.speechSynthesis.speak(utter);
+        }
+
+        function openGuideStationExhibit() {
+            const st = TOUR_ITINERARY[guideState.stationIndex];
+            if (st && st.exhibitIdx !== null && st.exhibitIdx !== undefined) {
+                currentNearestExhibit = LITERARY_EXHIBITS[st.exhibitIdx];
+                openNearestExhibit();
+            }
+        }
+
+        function updateTourGuide(dt, elapsed) {
+            if (!guideState.active || !guideGroup || !museumStarted) return;
+
+            guideHaloRing.scale.setScalar(1 + Math.sin(elapsed * 4) * 0.08);
+            if (guideTargetBeacon.visible) {
+                guideTargetBeacon.scale.setScalar(1 + Math.sin(elapsed * 6) * 0.16);
+            }
+
+            if (guideState.paused || isModalOpen) {
+                animateGuideBody(dt, false, false);
+                return;
+            }
+
+            const station = TOUR_ITINERARY[guideState.stationIndex];
+
+            if (guideState.phase === 'walking') {
+                const wp = station.waypoints[guideState.waypointIndex];
+                const dx = wp[0] - guideState.position.x;
+                const dz = wp[1] - guideState.position.z;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist < 0.18) {
+                    guideState.waypointIndex++;
+                    if (guideState.waypointIndex >= station.waypoints.length) {
+                        arriveAtTourStation();
+                    }
+                } else {
+                    const step = Math.min(dist, guideState.walkSpeed * dt);
+                    guideState.position.x += (dx / dist) * step;
+                    guideState.position.z += (dz / dist) * step;
+
+                    const targetAngle = Math.atan2(dx, dz);
+                    let diff = targetAngle - guideState.rotationY;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    guideState.rotationY += diff * Math.min(1, dt * 10);
+                }
+
+                guideGroup.position.copy(guideState.position);
+                guideGroup.rotation.y = guideState.rotationY;
+                animateGuideBody(dt, true, false);
+            } else if (guideState.phase === 'speaking') {
+                // Quay hướng giữa hiện vật và khách cho tự nhiên
+                const lookTargetX = station.face ? station.face[0] : playerState.position.x;
+                const lookTargetZ = station.face ? station.face[1] : playerState.position.z;
+                const fx = lookTargetX - guideState.position.x;
+                const fz = lookTargetZ - guideState.position.z;
+                const targetAngle = Math.atan2(fx, fz);
+                let diff = targetAngle - guideState.rotationY;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                guideState.rotationY += diff * Math.min(1, dt * 6);
+                guideGroup.rotation.y = guideState.rotationY;
+
+                animateGuideBody(dt, false, true);
+            }
+        }
+
+        function animateGuideBody(dt, isWalking, isSpeaking) {
+            if (!guideParts.leftLeg) return;
+            if (isWalking) {
+                guideState.animTime += dt * 9.5;
+                const swing = Math.sin(guideState.animTime) * 0.48;
+                guideParts.leftLeg.rotation.x = swing;
+                guideParts.rightLeg.rotation.x = -swing;
+                guideParts.leftArm.rotation.x = -swing * 0.65;
+                guideParts.rightArm.rotation.x = swing * 0.55;
+                guideParts.frontFlap.rotation.x = -Math.max(Math.abs(swing), 0.12) * 0.5;
+                guideParts.backFlap.rotation.x = Math.max(Math.abs(swing), 0.12) * 0.45 + 0.06;
+                guideParts.bodyPivot.position.y = 0.78 + Math.abs(Math.cos(guideState.animTime)) * 0.04;
+            } else {
+                guideState.animTime += dt * 3.0;
+                guideParts.leftLeg.rotation.x = THREE.MathUtils.lerp(guideParts.leftLeg.rotation.x, 0, dt * 8);
+                guideParts.rightLeg.rotation.x = THREE.MathUtils.lerp(guideParts.rightLeg.rotation.x, 0, dt * 8);
+                guideParts.frontFlap.rotation.x = THREE.MathUtils.lerp(guideParts.frontFlap.rotation.x, -0.04, dt * 8);
+                guideParts.backFlap.rotation.x = THREE.MathUtils.lerp(guideParts.backFlap.rotation.x, 0.05, dt * 8);
+                guideParts.bodyPivot.position.y = 0.78 + Math.sin(guideState.animTime) * 0.015;
+
+                if (isSpeaking) {
+                    // Đưa micro lên gần miệng và giơ tay phải giới thiệu
+                    guideParts.leftArm.rotation.x = THREE.MathUtils.lerp(guideParts.leftArm.rotation.x, -0.85 + Math.sin(guideState.animTime * 1.4) * 0.06, dt * 6);
+                    guideParts.rightArm.rotation.x = THREE.MathUtils.lerp(guideParts.rightArm.rotation.x, -0.45 + Math.sin(guideState.animTime * 1.8) * 0.18, dt * 6);
+                    guideParts.head.rotation.y = Math.sin(guideState.animTime * 0.9) * 0.12;
+                } else {
+                    guideParts.leftArm.rotation.x = THREE.MathUtils.lerp(guideParts.leftArm.rotation.x, 0, dt * 8);
+                    guideParts.rightArm.rotation.x = THREE.MathUtils.lerp(guideParts.rightArm.rotation.x, 0, dt * 8);
+                    guideParts.head.rotation.y = THREE.MathUtils.lerp(guideParts.head.rotation.y, 0, dt * 6);
+                }
+            }
+        }
+
+        // ============================================================================
+        // 4. KHỞI TẠO SCENE & ÁNH SÁNG
+        // ============================================================================
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf5e6d3);
+            scene.fog = new THREE.FogExp2(0xf5e6d3, 0.01);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 120);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.05;
+            container.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x7c2d12, 0.75);
+            hemiLight.position.set(0, MUSEUM_CONFIG.wallHeight, 0);
+            scene.add(hemiLight);
+
+            ambientLight = new THREE.AmbientLight(0xfff7ed, 0.35);
+            scene.add(ambientLight);
+
+            sunLight = new THREE.DirectionalLight(0xfff3d6, 0.95);
+            sunLight.position.set(10, 22, 12);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048; sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 55;
+            const d = 23;
+            sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            [[0, 5.2, 0], [0, 5.5, -12], [-12, 5.5, -8], [12, 5.5, -8], [-12, 5.5, 8], [12, 5.5, 8]].forEach(([lx, ly, lz], idx) => {
+                const pl = new THREE.PointLight(0xffedd5, idx === 0 ? 1.0 : 0.5, 22, 1.5);
+                pl.position.set(lx, ly, lz); scene.add(pl); galleryLights.push(pl);
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // ============================================================================
+        // 5. TEXTURE KIẾN TRÚC, BẢNG ĐỒNG & TRANH / LỒNG KÍNH ẢNH THẬT
+        // ============================================================================
+        function createTerracottaFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#9c4c33'; ctx.fillRect(0, 0, 512, 512);
+            const tileSize = 128;
+            for (let y = 0; y < 512; y += tileSize) {
+                for (let x = 0; x < 512; x += tileSize) {
+                    const shade = Math.floor((Math.random() - 0.5) * 14);
+                    ctx.fillStyle = `rgb(${156 + shade}, ${76 + Math.floor(shade * 0.6)}, ${51 + Math.floor(shade * 0.4)})`;
+                    ctx.fillRect(x + 3, y + 3, tileSize - 6, tileSize - 6);
+                }
+            }
+            ctx.strokeStyle = 'rgba(69, 26, 3, 0.45)'; ctx.lineWidth = 4;
+            for (let i = 0; i <= 512; i += tileSize) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(9, 9);
+            return tex;
+        }
+
+        function createWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#3b2314'; ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 180; i++) {
+                ctx.strokeStyle = i % 2 === 0 ? 'rgba(24, 12, 5, 0.35)' : 'rgba(92, 56, 32, 0.25)';
+                ctx.lineWidth = 1 + Math.random() * 3;
+                ctx.beginPath();
+                const y = Math.random() * 512;
+                ctx.moveTo(0, y);
+                ctx.bezierCurveTo(170, y + (Math.random() - 0.5) * 18, 340, y + (Math.random() - 0.5) * 18, 512, y);
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createBrassPlaqueTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200; canvas.height = 300;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 1200, 300);
+            grad.addColorStop(0, '#a88234'); grad.addColorStop(0.5, '#f0d88c'); grad.addColorStop(1, '#8c6923');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 1200, 300);
+            ctx.strokeStyle = '#3d2808'; ctx.lineWidth = 8; ctx.strokeRect(14, 14, 1172, 272);
+            ctx.fillStyle = '#241503'; ctx.textAlign = 'center';
+            ctx.font = 'bold 42px "Be Vietnam Pro", sans-serif';
+            ctx.fillText('SA BÀN QUÂN SỰ - LỊCH SỬ CHIẾN KHU Đ', 600, 86);
+            ctx.font = 'bold 28px "Be Vietnam Pro", sans-serif';
+            ctx.fillText('TỈNH ĐỒNG NAI  •  TỶ LỆ 1 : 20.000', 600, 134);
+            ctx.font = '600 20px "Be Vietnam Pro", sans-serif'; ctx.fillStyle = '#7c2d12';
+            ctx.fillText('NHẤN [E] HOẶC CHẠM ĐỂ XEM CHI TIẾT 11 ĐIỂM DI TÍCH', 600, 236);
+            const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 8;
+            return tex;
+        }
+
+        function createFlagTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 170;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#da251d'; ctx.fillRect(0, 0, 256, 170);
+            drawStar(ctx, 128, 85, 5, 46, 18, '#ffff00');
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createBienHoaCeramicTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0, '#0f766e'); grad.addColorStop(0.5, '#14b8a6'); grad.addColorStop(1, '#115e59');
+            ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 4;
+            [70, 440].forEach(y => { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); });
+            for (let x = 32; x < 512; x += 64) {
+                ctx.beginPath(); ctx.arc(x, 256, 26, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(253, 230, 138, 0.78)'; ctx.stroke();
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const paragraphs = text.split('\n');
+            let currentY = y;
+            paragraphs.forEach(p => {
+                const words = p.split(' ');
+                let line = '';
+                for (let n = 0; n < words.length; n++) {
+                    const testLine = line + words[n] + ' ';
+                    if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+                        ctx.fillText(line.trim(), x, currentY);
+                        line = words[n] + ' ';
+                        currentY += lineHeight;
+                    } else line = testLine;
+                }
+                ctx.fillText(line.trim(), x, currentY);
+                currentY += lineHeight;
+            });
+            return currentY;
+        }
+
+        function createLiteraryPlaqueTexture(exhibit, indexNumber) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1152; canvas.height = 768;
+            const ctx = canvas.getContext('2d');
+
+            function renderPlaque(loadedImg, isFailed = false) {
+                const bgGrad = ctx.createLinearGradient(0, 0, 1152, 768);
+                bgGrad.addColorStop(0, '#fdf8ec'); bgGrad.addColorStop(1, '#f3e4c8');
+                ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, 1152, 768);
+
+                ctx.strokeStyle = '#78350f'; ctx.lineWidth = 10; ctx.strokeRect(20, 20, 1112, 728);
+                ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3; ctx.strokeRect(36, 36, 1080, 696);
+
+                const px = 68, py = 92, pw = 310, ph = 370;
+                ctx.fillStyle = '#29170f'; ctx.fillRect(px, py, pw, ph);
+
+                if (loadedImg) {
+                    ctx.save();
+                    ctx.beginPath(); ctx.rect(px + 6, py + 6, pw - 12, ph - 12); ctx.clip();
+                    drawImageCover(ctx, loadedImg, px + 6, py + 6, pw - 12, ph - 12, 0.2);
+                    ctx.restore();
+                } else {
+                    ctx.fillStyle = '#fde68a'; ctx.font = '600 18px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(isFailed ? 'Nhấn [E] để xem ảnh gốc' : 'Đang tải ảnh tư liệu...', px + pw / 2, py + ph / 2);
+                }
+
+                ctx.strokeStyle = '#d97706'; ctx.lineWidth = 5; ctx.strokeRect(px, py, pw, ph);
+
+                ctx.fillStyle = '#451a03'; ctx.fillRect(68, 474, 310, 86);
+                ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.strokeRect(72, 478, 302, 78);
+                ctx.fillStyle = '#fde68a'; ctx.font = '700 18px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                wrapCanvasText(ctx, exhibit.author, 223, 506, 286, 24);
+
+                ctx.strokeStyle = 'rgba(180, 83, 9, 0.35)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(410, 80); ctx.lineTo(410, 660); ctx.stroke();
+
+                ctx.textAlign = 'left'; ctx.fillStyle = '#991b1b'; ctx.font = '700 21px "Be Vietnam Pro", sans-serif';
+                ctx.fillText(`✦ ${exhibit.badge.toUpperCase()} • #${String(indexNumber).padStart(2, '0')}`, 442, 112);
+
+                ctx.fillStyle = '#451a03'; ctx.font = '700 38px "Merriweather", serif';
+                const afterTitleY = wrapCanvasText(ctx, exhibit.title, 442, 174, 650, 48);
+
+                ctx.strokeStyle = 'rgba(180, 83, 9, 0.45)'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(442, afterTitleY + 4); ctx.lineTo(1060, afterTitleY + 4); ctx.stroke();
+
+                ctx.fillStyle = '#29170f'; ctx.font = 'italic 26px "Merriweather", serif';
+                wrapCanvasText(ctx, exhibit.wallPreview, 442, afterTitleY + 56, 645, 42);
+
+                ctx.fillStyle = '#7c2d12'; ctx.fillRect(68, 636, 1016, 64);
+                ctx.fillStyle = '#fef3c7'; ctx.font = '600 22px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText('Nhấn [E] hoặc chạm để xem trọn bộ thông tin tác giả, ảnh tư liệu & toàn văn tác phẩm', 576, 676);
+            }
+
+            renderPlaque(null, false);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+
+            const candidates = buildCorsCandidateList(exhibit.portraitUrl, exhibit.portraitFallbackUrl, exhibit.portraitExtraUrl);
+            loadCorsImageForTexture(
+                candidates,
+                (img) => { renderPlaque(img, false); tex.needsUpdate = true; },
+                () => { renderPlaque(null, true); tex.needsUpdate = true; }
+            );
+            return tex;
+        }
+
+        function createGlassCasePhotoTexture(exhibitRef) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 768; canvas.height = 600;
+            const ctx = canvas.getContext('2d');
+
+            function renderCaseBoard(loadedImg, isFailed = false) {
+                const bg = ctx.createRadialGradient(384, 280, 40, 384, 300, 460);
+                bg.addColorStop(0, '#fffbeb'); bg.addColorStop(0.6, '#f3e1bd'); bg.addColorStop(1, '#c89d66');
+                ctx.fillStyle = bg; ctx.fillRect(0, 0, 768, 600);
+                ctx.strokeStyle = '#78350f'; ctx.lineWidth = 12; ctx.strokeRect(12, 12, 744, 576);
+                ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3; ctx.strokeRect(24, 24, 720, 552);
+
+                const ix = 64, iy = 48, iw = 640, ih = 408;
+                ctx.fillStyle = '#29170f'; ctx.fillRect(ix, iy, iw, ih);
+
+                if (loadedImg) {
+                    const imgRatio = loadedImg.naturalWidth / loadedImg.naturalHeight;
+                    const boxRatio = iw / ih;
+                    let dw = iw - 12, dh = ih - 12;
+                    if (imgRatio > boxRatio) dh = dw / imgRatio; else dw = dh * imgRatio;
+                    ctx.drawImage(loadedImg, ix + (iw - dw) / 2, iy + (ih - dh) / 2, dw, dh);
+                } else {
+                    ctx.fillStyle = '#fde68a'; ctx.font = '600 22px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(isFailed ? 'Nhấn [E] để xem ảnh hiện vật gốc' : 'Đang tải ảnh hiện vật trưng bày...', 384, 255);
+                }
+
+                ctx.strokeStyle = '#d97706'; ctx.lineWidth = 4; ctx.strokeRect(ix, iy, iw, ih);
+                ctx.fillStyle = '#451a03'; ctx.font = 'bold 23px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText((exhibitRef.artifactCaption || exhibitRef.title).toUpperCase(), 384, 502, 680);
+                ctx.fillStyle = '#991b1b'; ctx.font = '600 18px "Be Vietnam Pro", sans-serif';
+                ctx.fillText('Nhấn [E] để xem chi tiết hiện vật, tác giả & toàn văn', 384, 542);
+            }
+
+            renderCaseBoard(null, false);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+
+            const primary = exhibitRef.artifactUrl || exhibitRef.portraitUrl;
+            const fallback = exhibitRef.artifactFallbackUrl || exhibitRef.portraitFallbackUrl || exhibitRef.portraitUrl;
+            const candidates = buildCorsCandidateList(primary, fallback, exhibitRef.portraitExtraUrl);
+            loadCorsImageForTexture(
+                candidates,
+                (img) => { renderCaseBoard(img, false); tex.needsUpdate = true; },
+                () => { renderCaseBoard(null, true); tex.needsUpdate = true; }
+            );
+            return tex;
+        }
+
+        function createSteleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512; canvas.height = 768;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 512, 768);
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 10; ctx.strokeRect(22, 22, 468, 724);
+            ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.font = '700 30px "Merriweather", serif';
+            ctx.fillText('VĂN MIẾU TRẤN BIÊN', 256, 110);
+            ctx.font = '600 20px "Be Vietnam Pro", sans-serif'; ctx.fillStyle = '#f59e0b';
+            ctx.fillText('KHỞI DỰNG NĂM ẤT MÙI (1715)', 256, 152);
+            ctx.fillStyle = '#fef3c7'; ctx.font = '700 32px "Merriweather", serif';
+            wrapCanvasText(ctx, '“HIỀN TÀI LÀ NGUYÊN KHÍ\nCỦA QUỐC GIA”', 256, 290, 420, 50);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'italic 22px "Merriweather", serif';
+            wrapCanvasText(ctx, 'Trấn Biên văn hiến ngàn năm,\nSông Đồng Nai chở nặng hồn thơ,\nLưu danh tiền nhân mở cõi phương Nam.', 256, 470, 420, 38);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // ============================================================================
+        // 6. KIẾN TRÚC BẢO TÀNG, SA BÀN CHIẾN KHU Đ & 14 TRANH + 6 LỒNG KÍNH
+        // ============================================================================
+        function buildDongNaiMuseumArchitecture() {
+            const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, H = MUSEUM_CONFIG.wallHeight;
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(W, D),
+                new THREE.MeshStandardMaterial({ map: createTerracottaFloorTexture(), roughness: 0.42, metalness: 0.04 })
+            );
+            floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+            const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3.4, D - 4), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.85 }));
+            carpet.rotation.x = -Math.PI / 2; carpet.position.y = 0.008; carpet.receiveShadow = true; scene.add(carpet);
+
+            const carpetRim = new THREE.Mesh(new THREE.PlaneGeometry(3.65, D - 3.8), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5, metalness: 0.3 }));
+            carpetRim.rotation.x = -Math.PI / 2; carpetRim.position.y = 0.004; scene.add(carpetRim);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.72 });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2212, roughness: 0.55 });
+            const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 });
+            const jadeTileMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.25, metalness: 0.15 });
+
+            function createHeritageWall(x, z, width, depth, height = H) {
+                const group = new THREE.Group();
+                group.position.set(x, 0, z);
+                const mainWall = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), wallMat);
+                mainWall.position.y = height / 2; mainWall.castShadow = true; mainWall.receiveShadow = true; group.add(mainWall);
+                const wainscot = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 1.05, depth + 0.08), woodMat);
+                wainscot.position.y = 0.525; group.add(wainscot);
+                const goldLine = new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.06, depth + 0.1), goldTrimMat);
+                goldLine.position.y = 1.07; group.add(goldLine);
+                const crown = new THREE.Mesh(new THREE.BoxGeometry(width + 0.12, 0.35, depth + 0.12), woodMat);
+                crown.position.y = height - 0.175; group.add(crown);
+                scene.add(group);
+                colliders.push({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 });
+            }
+
+            const wallThick = 0.8;
+            createHeritageWall(0, -D / 2, W + wallThick, wallThick);
+            createHeritageWall(0, D / 2, W + wallThick, wallThick);
+            createHeritageWall(-W / 2, 0, wallThick, D);
+            createHeritageWall(W / 2, 0, wallThick, D);
+            createHeritageWall(-9.6, -5.8, 0.55, 7.6, 5.0);
+            createHeritageWall(-9.6, 5.8, 0.55, 7.6, 5.0);
+            createHeritageWall(9.6, -5.8, 0.55, 7.6, 5.0);
+            createHeritageWall(9.6, 5.8, 0.55, 7.6, 5.0);
+
+            const gateArch = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.5, 0.92), woodMat);
+            gateArch.position.set(0, 2.25, D / 2 - 0.02); scene.add(gateArch);
+            const gateDoor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.0, 0.96), new THREE.MeshStandardMaterial({ color: 0x2b1107, roughness: 0.4 }));
+            gateDoor.position.set(0, 2.0, D / 2 - 0.02); scene.add(gateDoor);
+
+            const redPillarMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.4 });
+            [[-7.0, -11], [7.0, -11], [-7.0, -3.5], [7.0, -3.5], [-7.0, 4.5], [7.0, 4.5], [-7.0, 12], [7.0, 12]].forEach(([px, pz]) => {
+                const pGroup = new THREE.Group(); pGroup.position.set(px, 0, pz);
+                const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.35, 16), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.6 }));
+                plinth.position.y = 0.175; pGroup.add(plinth);
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, H - 0.35, 20), redPillarMat);
+                col.position.y = (H + 0.35) / 2; col.castShadow = true; pGroup.add(col);
+                const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.14, 20), goldTrimMat);
+                ring.position.y = 0.42; pGroup.add(ring);
+                scene.add(pGroup);
+                colliders.push({ minX: px - 0.45, maxX: px + 0.45, minZ: pz - 0.45, maxZ: pz + 0.45 });
+            });
+
+            const ceilingMat = new THREE.MeshStandardMaterial({ color: 0xefe3cb, roughness: 0.75 });
+            const sideCeilW = (W - 14) / 2;
+            [[0, -(7 + sideCeilW / 2), W, sideCeilW], [0, (7 + sideCeilW / 2), W, sideCeilW], [-(7 + sideCeilW / 2), 0, sideCeilW, 14], [(7 + sideCeilW / 2), 0, sideCeilW, 14]].forEach(([cx, cz, cw, cd]) => {
+                const c = new THREE.Mesh(new THREE.BoxGeometry(cw, 0.4, cd), ceilingMat);
+                c.position.set(cx, H + 0.2, cz); scene.add(c);
+            });
+            [[0, -7.2, 15.2, 1.4, -0.35, 0], [0, 7.2, 15.2, 1.4, 0.35, 0], [-7.2, 0, 1.4, 15.2, 0, 0.35], [7.2, 0, 1.4, 15.2, 0, -0.35]].forEach(([ex, ez, ew, ed, rx, rz]) => {
+                const eave = new THREE.Mesh(new THREE.BoxGeometry(ew, 0.18, ed), jadeTileMat);
+                eave.position.set(ex, H - 0.25, ez); eave.rotation.set(rx, 0, rz); scene.add(eave);
+            });
+
+            skylightMat = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.42, roughness: 0.1, emissive: 0xfde68a, emissiveIntensity: 0.25 });
+            const skylight = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), skylightMat);
+            skylight.rotation.x = Math.PI / 2; skylight.position.y = H + 0.32; scene.add(skylight);
+
+            for (let i = -6; i <= 6; i += 3) {
+                const bx = new THREE.Mesh(new THREE.BoxGeometry(14, 0.24, 0.18), woodMat); bx.position.set(0, H + 0.1, i); scene.add(bx);
+                const bz = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 14), woodMat); bz.position.set(i, H + 0.1, 0); scene.add(bz);
+            }
+        }
+
+        function buildCentralChienKhuDSaBanInGlassCase(glassCaseMat) {
+            const MAP_W = 100, MAP_D = 84, WATER_LEVEL = 0.65, SCALE = 0.062;
+            const rootGroup = new THREE.Group();
+            const woodMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.42, metalness: 0.08 });
+            const brassTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.85 });
+
+            const outerW = (MAP_W + 8.4) * SCALE, outerD = (MAP_D + 8.4) * SCALE;
+            const baseStand = new THREE.Mesh(new THREE.BoxGeometry(outerW - 0.15, 0.82, outerD - 0.15), woodMat);
+            baseStand.position.y = 0.41; baseStand.castShadow = true; baseStand.receiveShadow = true; rootGroup.add(baseStand);
+            const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.1, 0.1, outerD + 0.1), woodMat);
+            basePlinth.position.y = 0.05; basePlinth.receiveShadow = true; rootGroup.add(basePlinth);
+
+            const saBanScaleGroup = new THREE.Group();
+            saBanScaleGroup.scale.setScalar(SCALE); saBanScaleGroup.position.y = 0.84; rootGroup.add(saBanScaleGroup);
+
+            const frameThick = 4.2, frameHeight = 5.0;
+            const topFrameGeo = new THREE.BoxGeometry(MAP_W + frameThick * 2, frameHeight, frameThick);
+            const sideFrameGeo = new THREE.BoxGeometry(frameThick, frameHeight, MAP_D);
+            [[0, 1.8, -(MAP_D / 2 + frameThick / 2), topFrameGeo], [0, 1.8, (MAP_D / 2 + frameThick / 2), topFrameGeo],
+             [-(MAP_W / 2 + frameThick / 2), 1.8, 0, sideFrameGeo], [(MAP_W / 2 + frameThick / 2), 1.8, 0, sideFrameGeo]].forEach(([fx, fy, fz, geo]) => {
+                const m = new THREE.Mesh(geo, woodMat); m.position.set(fx, fy, fz); saBanScaleGroup.add(m);
+            });
+
+            const plaqueMat = new THREE.MeshStandardMaterial({ map: createBrassPlaqueTexture(), roughness: 0.32, metalness: 0.78 });
+            [1, -1].forEach(dir => {
+                const pg = new THREE.Group();
+                pg.add(new THREE.Mesh(new THREE.BoxGeometry(36, 9.2, 0.8), woodMat));
+                const pf = new THREE.Mesh(new THREE.PlaneGeometry(35.0, 8.5), plaqueMat); pf.position.z = 0.42; pg.add(pf);
+                pg.position.set(0, -2.5, dir * (MAP_D / 2 + frameThick + 0.6));
+                if (dir === -1) pg.rotation.y = Math.PI;
+                pg.rotation.x = dir * -0.32;
+                saBanScaleGroup.add(pg);
+            });
+
+            function distToSegment(px, pz, x1, z1, x2, z2) {
+                const dx = x2 - x1, dz = z2 - z1, lenSq = dx * dx + dz * dz;
+                let t = lenSq === 0 ? 0 : ((px - x1) * dx + (pz - z1) * dz) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
+            }
+            function distToPolyline(px, pz, pts) {
+                let minD = Infinity;
+                for (let i = 0; i < pts.length - 1; i++) minD = Math.min(minD, distToSegment(px, pz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
+                return minD;
+            }
+
+            const RIVER_DN_E = [[47, -14], [38, -7], [34, 2], [35, 11], [29, 19], [20, 23], [12, 20]];
+            const RIVER_DN_SW = [[-6, 23], [-14, 28], [-25, 27], [-34, 34], [-47, 37]];
+            const RIVER_SB = [[-48, 28], [-38, 29], [-29, 27]];
+            const RIVER_MD = [[-28, -41], [-32, -28], [-27, -16], [-33, -4], [-35, 9], [-29, 22]];
+            const STREAM_SL = [[-5, -20], [-2, -10], [-3, 0], [0, 8]];
+            const STREAM_SN = [[14, -18], [8, -11], [4, -4], [2, 6]];
+            const BASE_FLAT = [[-3, -24, 4.5], [-16, -8, 4.2], [21, -10, 4.2], [-6, 1, 3.5], [-11, 14, 3.8], [-29, 22, 3.5]];
+
+            function getTerrainHeight(x, z) {
+                let h = 2.6 + Math.sin(x * 0.085 + 0.5) * Math.cos(z * 0.095) * 2.4 + Math.sin(x * 0.18 - z * 0.14) * 1.35 + Math.cos(x * 0.32 + z * 0.28) * 0.55;
+                if (z < -8) h += Math.min(1, (-z - 8) / 30) * (2.6 + Math.sin(x * 0.15) * 1.4);
+                const lakeDx = (x - 4) / 14.5, lakeDz = (z - 16) / 10.5, angle = Math.atan2(lakeDz, lakeDx);
+                const lakeDist = Math.hypot(lakeDx, lakeDz) + 0.22 * Math.sin(angle * 4 + 0.7) + 0.15 * Math.cos(angle * 7 - 0.4);
+                if (lakeDist < 1.18) {
+                    const t = Math.max(0, Math.min(1, (1.18 - lakeDist) / 0.32)), st = t * t * (3 - 2 * t);
+                    h = h * (1 - st) + (-0.65) * st;
+                }
+                const carve = (poly, hw, dp) => {
+                    const d = distToPolyline(x, z, poly);
+                    if (d < hw * 1.85) {
+                        const t = Math.max(0, Math.min(1, (hw * 1.85 - d) / (hw * 0.95))), st = t * t * (3 - 2 * t);
+                        h = h * (1 - st) + dp * st;
+                    }
+                };
+                carve(RIVER_DN_E, 2.3, -0.55); carve(RIVER_DN_SW, 2.2, -0.55); carve(RIVER_SB, 1.8, -0.45);
+                carve(RIVER_MD, 1.35, -0.35); carve(STREAM_SL, 0.9, -0.2); carve(STREAM_SN, 0.85, -0.2);
+                for (const [bx, bz, br] of BASE_FLAT) {
+                    const d = Math.hypot(x - bx, z - bz);
+                    if (d < br) { const t = 1 - d / br, st = t * t * (3 - 2 * t); h = h * (1 - st * 0.75) + Math.max(1.85, h) * (st * 0.75); }
+                }
+                return Math.max(-0.8, h);
+            }
+
+            const terrainGeo = new THREE.PlaneGeometry(MAP_W, MAP_D, 130, 110);
+            terrainGeo.rotateX(-Math.PI / 2);
+            const posAttr = terrainGeo.attributes.position, colors = new Float32Array(posAttr.count * 3);
+            const cDeep = new THREE.Color(0x133845), cSand = new THREE.Color(0x8c7a53), cLow = new THREE.Color(0x284d22), cMid = new THREE.Color(0x1c3b18), cRock = new THREE.Color(0x4b5346);
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i), z = posAttr.getZ(i), y = getTerrainHeight(x, z);
+                posAttr.setY(i, y);
+                const col = new THREE.Color();
+                if (y < WATER_LEVEL - 0.15) col.copy(cDeep);
+                else if (y < WATER_LEVEL + 0.35) col.lerpColors(cDeep, cSand, (y - (WATER_LEVEL - 0.15)) / 0.5);
+                else if (y < 2.2) col.lerpColors(cSand, cLow, Math.min(1, ((y - (WATER_LEVEL + 0.35)) / 1.85) * 1.4));
+                else if (y < 5.5) col.lerpColors(cLow, cMid, (y - 2.2) / 3.3);
+                else col.lerpColors(cMid, cRock, Math.min(1, (y - 5.5) / 2.5) * 0.7);
+                colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+            }
+            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3)); terrainGeo.computeVertexNormals();
+            const terrainMesh = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+            terrainMesh.receiveShadow = true; saBanScaleGroup.add(terrainMesh);
+
+            const waterGeo = new THREE.PlaneGeometry(MAP_W - 0.4, MAP_D - 0.4, 24, 24); waterGeo.rotateX(-Math.PI / 2);
+            const waterMesh = new THREE.Mesh(waterGeo, new THREE.MeshPhysicalMaterial({ color: 0x1d6f8a, emissive: 0x072633, roughness: 0.16, metalness: 0.15, transparent: true, opacity: 0.88 }));
+            waterMesh.position.y = WATER_LEVEL; saBanScaleGroup.add(waterMesh);
+            saBanAnim.waterMesh = waterMesh; saBanAnim.waterBaseLevel = WATER_LEVEL;
+
+            const TREE_COUNT = 1500;
+            const treeInstanced = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.75, 1), new THREE.MeshStandardMaterial({ roughness: 0.82 }), TREE_COUNT);
+            const dummy = new THREE.Object3D(), tCol = new THREE.Color(), palette = [0x1b4319, 0x245520, 0x2d6625, 0x163614, 0x386e2b];
+            let placed = 0, tries = 0;
+            while (placed < TREE_COUNT && tries < TREE_COUNT * 4) {
+                tries++;
+                const rx = (Math.random() - 0.5) * (MAP_W - 4), rz = (Math.random() - 0.5) * (MAP_D - 4), ry = getTerrainHeight(rx, rz);
+                if (ry < WATER_LEVEL + 0.45) continue;
+                if (BASE_FLAT.some(([bx, bz, br]) => Math.hypot(rx - bx, rz - bz) < br * 0.72)) continue;
+                const sc = 0.7 + Math.random() * 0.95;
+                dummy.position.set(rx, ry + sc * 0.35, rz);
+                dummy.rotation.set(Math.random() * 0.3, Math.random() * Math.PI * 2, Math.random() * 0.3);
+                dummy.scale.set(sc, sc * 0.95, sc); dummy.updateMatrix();
+                treeInstanced.setMatrixAt(placed, dummy.matrix);
+                tCol.setHex(palette[Math.floor(Math.random() * palette.length)]);
+                treeInstanced.setColorAt(placed, tCol);
+                placed++;
+            }
+            treeInstanced.count = placed; treeInstanced.instanceMatrix.needsUpdate = true;
+            if (treeInstanced.instanceColor) treeInstanced.instanceColor.needsUpdate = true;
+            saBanScaleGroup.add(treeInstanced);
+
+            const routeBranches = [
+                [[-44, 26], [-29, 22], [-19, 15], [-13, 6], [-8, 0], [-14, -7], [-11, -16], [-4, -23], [-15, -32], [-27, -34]],
+                [[-8, 0], [2, -4], [12, -8], [21, -10], [34, -8], [45, -4]]
+            ];
+            routeBranches.forEach(pts => {
+                const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, Math.max(WATER_LEVEL + 0.35, getTerrainHeight(x, z) + 0.25), z)));
+                const smooth = new THREE.CatmullRomCurve3(curve.getPoints(90).map(p => new THREE.Vector3(p.x, Math.max(WATER_LEVEL + 0.32, getTerrainHeight(p.x, p.z) + 0.22), p.z)));
+                const tubeMat = new THREE.MeshBasicMaterial({ color: 0xff6b2b, transparent: true, opacity: 0.92 });
+                saBanAnim.routeMats.push(tubeMat);
+                saBanScaleGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smooth, 100, 0.28, 6, false), tubeMat));
+                const bGeo = new THREE.SphereGeometry(0.42, 8, 8), bMat = new THREE.MeshBasicMaterial({ color: 0xffe082 });
+                for (let i = 0; i < 14; i++) {
+                    const m = new THREE.Mesh(bGeo, bMat); saBanScaleGroup.add(m);
+                    saBanAnim.beacons.push({ mesh: m, curve: smooth, offset: i / 14, speed: 0.045 });
+                }
+            });
+
+            const thatchMat = new THREE.MeshStandardMaterial({ color: 0x8a6d3b, roughness: 0.9 }), hutWallMat = new THREE.MeshStandardMaterial({ color: 0x4e3620, roughness: 0.85 });
+            const flagTex = createFlagTexture();
+            SA_BAN_LOCATIONS.forEach((loc, idx) => {
+                const gy = Math.max(WATER_LEVEL + 0.1, getTerrainHeight(loc.x, loc.z));
+                const sg = new THREE.Group(); sg.position.set(loc.x, gy, loc.z); saBanScaleGroup.add(sg);
+                if (loc.hasHuts) {
+                    [[-1.1, -0.6, 0.2], [1.2, 0.5, -0.4], [0.2, -1.3, 0.5]].forEach(([hx, hz, rot]) => {
+                        const hut = new THREE.Group();
+                        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.75), hutWallMat); body.position.y = 0.27;
+                        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.55, 4), thatchMat); roof.position.y = 0.75; roof.rotation.y = Math.PI / 4;
+                        hut.add(body, roof); hut.position.set(hx, Math.max(-0.2, getTerrainHeight(loc.x + hx, loc.z + hz) - gy), hz); hut.rotation.y = rot; sg.add(hut);
+                    });
+                }
+                if (loc.hasFlag) {
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.7 }));
+                    pole.position.y = 1.9; sg.add(pole);
+                    const fGeo = new THREE.PlaneGeometry(2.1, 1.38, 12, 8); fGeo.translate(1.05, 0, 0);
+                    const fm = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({ map: flagTex, side: THREE.DoubleSide }));
+                    fm.position.set(0, 3.1, 0); sg.add(fm);
+                    saBanAnim.flags.push({ mesh: fm, basePositions: Float32Array.from(fGeo.attributes.position.array), phase: idx * 1.3 });
+                }
+            });
+
+            const glassW = (MAP_W + 1.6) * SCALE, glassD = (MAP_D + 1.6) * SCALE, glassH = 1.48, glassBaseY = 1.11, glassCenterY = glassBaseY + glassH / 2;
+            const bigGlassBox = new THREE.Mesh(new THREE.BoxGeometry(glassW, glassH, glassD), glassCaseMat);
+            bigGlassBox.position.y = glassCenterY; rootGroup.add(bigGlassBox);
+            const bigWire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(glassW, glassH, glassD)), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
+            bigWire.position.y = glassCenterY; rootGroup.add(bigWire);
+
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.065, glassH, 0.065), brassTrimMat);
+                post.position.set(sx * (glassW / 2), glassCenterY, sz * (glassD / 2)); rootGroup.add(post);
+            });
+            const topBezel = new THREE.Mesh(new THREE.BoxGeometry(glassW + 0.09, 0.055, glassD + 0.09), brassTrimMat);
+            topBezel.position.y = glassBaseY + glassH; rootGroup.add(topBezel);
+
+            scene.add(rootGroup);
+            colliders.push({ minX: -(outerW / 2 + 0.15), maxX: outerW / 2 + 0.15, minZ: -(outerD / 2 + 0.15), maxZ: outerD / 2 + 0.15 });
+
+            const saBanEx = LITERARY_EXHIBITS[14];
+            [[0, outerD / 2 + 0.8], [0, -(outerD / 2 + 0.8)], [-(outerW / 2 + 0.8), 0], [outerW / 2 + 0.8, 0], [-2.2, outerD / 2 + 0.8], [2.2, outerD / 2 + 0.8]].forEach(([px, pz]) => {
+                exhibitSpots.push({ position: new THREE.Vector3(px, 0, pz), exhibit: saBanEx });
+            });
+        }
+
+        function buildDongNaiExhibitsAndGlassCases() {
+            const woodFrameMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.45 });
+            const goldFrameMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.72, roughness: 0.28 });
+            const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.3 });
+            const glassCaseMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.2, roughness: 0.06, metalness: 0.15, depthWrite: false });
+            const velvetMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.9 });
+
+            buildCentralChienKhuDSaBanInGlassCase(glassCaseMat);
+
+            // Bia Văn Miếu Trấn Biên
+            const vaseGeo = new THREE.LatheGeometry([
+                new THREE.Vector2(0, 0), new THREE.Vector2(0.26, 0), new THREE.Vector2(0.38, 0.42),
+                new THREE.Vector2(0.32, 0.85), new THREE.Vector2(0.16, 1.18), new THREE.Vector2(0.22, 1.32), new THREE.Vector2(0.19, 1.32)
+            ], 24);
+            const ceramicMat = new THREE.MeshStandardMaterial({ map: createBienHoaCeramicTexture(), roughness: 0.2, metalness: 0.15 });
+            const bookMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
+
+            const centerGroup = new THREE.Group(); centerGroup.position.set(0, 0, -12.5);
+            const basePlatform = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+            basePlatform.position.y = 0.16; basePlatform.receiveShadow = true; centerGroup.add(basePlatform);
+            const steleMesh = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.1, 0.34), new THREE.MeshStandardMaterial({ map: createSteleTexture(), roughness: 0.4 }));
+            steleMesh.position.set(0, 1.87, -0.5); steleMesh.castShadow = true; centerGroup.add(steleMesh);
+            const steleRoof = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.7, 4), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.25 }));
+            steleRoof.rotation.y = Math.PI / 4; steleRoof.position.set(0, 3.72, -0.5); centerGroup.add(steleRoof);
+
+            [-1.65, 1.65].forEach(vx => {
+                const ped = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.72, 0.85), woodFrameMat); ped.position.set(vx, 0.68, -0.2); ped.castShadow = true; centerGroup.add(ped);
+                const vase = new THREE.Mesh(vaseGeo, ceramicMat); vase.position.set(vx, 1.04, -0.2); vase.castShadow = true; centerGroup.add(vase);
+            });
+            const bookStand = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 0.85), woodFrameMat); bookStand.position.set(0, 0.78, 1.05); centerGroup.add(bookStand);
+            const pageL = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.68), bookMat); pageL.position.set(-0.26, 1.31, 1.05); pageL.rotation.z = 0.12; centerGroup.add(pageL);
+            const pageR = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.68), bookMat); pageR.position.set(0.26, 1.31, 1.05); pageR.rotation.z = -0.12; centerGroup.add(pageR);
+            scene.add(centerGroup);
+            colliders.push({ minX: -2.6, maxX: 2.6, minZ: -14.7, maxZ: -10.8 });
+            exhibitSpots.push({ position: new THREE.Vector3(0, 0, -9.8), exhibit: LITERARY_EXHIBITS[0] });
+
+            // 14 Khung tranh treo tường (ảnh thật)
+            function addLiteraryFrame(x, y, z, rotY, exhibitData, idxNum, width = 3.3, height = 2.25) {
+                const group = new THREE.Group();
+                group.position.set(x, y, z); group.rotation.y = rotY;
+                const border = 0.14, depth = 0.14;
+                const outerBox = new THREE.Mesh(new THREE.BoxGeometry(width + border * 2, height + border * 2, depth), woodFrameMat);
+                outerBox.castShadow = true; group.add(outerBox);
+                group.add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, height + 0.06, depth + 0.01), goldFrameMat));
+
+                const plaqueMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(width, height),
+                    new THREE.MeshStandardMaterial({ map: createLiteraryPlaqueTexture(exhibitData, idxNum), roughness: 0.65 })
+                );
+                plaqueMesh.position.z = depth / 2 + 0.015; group.add(plaqueMesh);
+
+                const lampRod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), goldFrameMat);
+                lampRod.position.set(0, height / 2 + 0.26, 0.22); group.add(lampRod);
+                const lampBulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.14), lanternMat);
+                lampBulb.position.set(0, height / 2 + 0.24, 0.42); group.add(lampBulb);
+                scene.add(group);
+
+                const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+                exhibitSpots.push({ position: new THREE.Vector3(x + forward.x * 2.1, 0, z + forward.z * 2.1), exhibit: exhibitData });
+            }
+
+            const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, offset = 0.45;
+            addLiteraryFrame(-11.5, 2.75, -D / 2 + offset, 0, LITERARY_EXHIBITS[1], 2, 3.3, 2.25);
+            addLiteraryFrame(-4.2, 2.75, -D / 2 + offset, 0, LITERARY_EXHIBITS[2], 3, 3.3, 2.25);
+            addLiteraryFrame(4.2, 2.75, -D / 2 + offset, 0, LITERARY_EXHIBITS[3], 4, 3.3, 2.25);
+            addLiteraryFrame(11.5, 2.75, -D / 2 + offset, 0, LITERARY_EXHIBITS[4], 5, 3.3, 2.25);
+
+            addLiteraryFrame(-W / 2 + offset, 2.75, -10.5, Math.PI / 2, LITERARY_EXHIBITS[5], 6, 3.2, 2.2);
+            addLiteraryFrame(-W / 2 + offset, 2.75, -2.5, Math.PI / 2, LITERARY_EXHIBITS[7], 8, 3.3, 2.25);
+            addLiteraryFrame(-W / 2 + offset, 2.75, 5.5, Math.PI / 2, LITERARY_EXHIBITS[11], 12, 3.2, 2.2);
+            addLiteraryFrame(-W / 2 + offset, 2.75, 12.5, Math.PI / 2, LITERARY_EXHIBITS[13], 14, 3.0, 2.1);
+
+            addLiteraryFrame(W / 2 - offset, 2.75, -10.5, -Math.PI / 2, LITERARY_EXHIBITS[6], 7, 3.2, 2.2);
+            addLiteraryFrame(W / 2 - offset, 2.75, -2.5, -Math.PI / 2, LITERARY_EXHIBITS[8], 9, 3.3, 2.25);
+            addLiteraryFrame(W / 2 - offset, 2.75, 5.5, -Math.PI / 2, LITERARY_EXHIBITS[9], 10, 3.2, 2.2);
+            addLiteraryFrame(W / 2 - offset, 2.75, 12.5, -Math.PI / 2, LITERARY_EXHIBITS[10], 11, 3.0, 2.1);
+
+            addLiteraryFrame(-9.92, 2.55, -5.8, -Math.PI / 2, LITERARY_EXHIBITS[12], 13, 2.9, 2.0);
+            addLiteraryFrame(9.92, 2.55, -5.8, Math.PI / 2, LITERARY_EXHIBITS[0], 1, 2.9, 2.0);
+
+            // 6 Lồng kính phụ trưng bày ảnh hiện vật thật
+            function addGlassDisplayCase(x, z, rotY, exhibitRef) {
+                const group = new THREE.Group(); group.position.set(x, 0, z); group.rotation.y = rotY;
+                const base = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 1.56), woodFrameMat); base.position.y = 0.08; group.add(base);
+                const body = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.0, 1.42), woodFrameMat); body.position.y = 0.66; body.castShadow = true; group.add(body);
+                const topPlate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 1.5), goldFrameMat); topPlate.position.y = 1.20; group.add(topPlate);
+                const velvetPad = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.04, 1.22), velvetMat); velvetPad.position.y = 1.26; group.add(velvetPad);
+
+                const artTex = createGlassCasePhotoTexture(exhibitRef);
+                const displayBoard = new THREE.Group(); displayBoard.position.set(0, 1.84, 0); displayBoard.rotation.x = -0.10;
+                displayBoard.add(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.88, 0.05), goldFrameMat));
+                const frontPic = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.80), new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.42 }));
+                frontPic.position.z = 0.028; displayBoard.add(frontPic);
+                const backPic = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.80), new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.42 }));
+                backPic.position.z = -0.028; backPic.rotation.y = Math.PI; displayBoard.add(backPic);
+
+                const easelLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 10), goldFrameMat);
+                easelLeg.position.set(0, 1.46, 0); group.add(easelLeg, displayBoard);
+
+                const glassH = 1.28, glassW = 1.32, glassY = 1.28 + glassH / 2;
+                const glassBox = new THREE.Mesh(new THREE.BoxGeometry(glassW, glassH, glassW), glassCaseMat); glassBox.position.y = glassY; group.add(glassBox);
+                const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(glassW, glassH, glassW)), new THREE.LineBasicMaterial({ color: 0xfbbf24 }));
+                wire.position.y = glassY; group.add(wire);
+                [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.035, glassH, 0.035), goldFrameMat);
+                    post.position.set(sx * (glassW / 2), glassY, sz * (glassW / 2)); group.add(post);
+                });
+
+                scene.add(group);
+                colliders.push({ minX: x - 0.85, maxX: x + 0.85, minZ: z - 0.85, maxZ: z + 0.85 });
+                exhibitSpots.push({ position: new THREE.Vector3(x, 0, z), exhibit: exhibitRef });
+            }
+
+            addGlassDisplayCase(-3.8, 7.2, 0, LITERARY_EXHIBITS[1]);
+            addGlassDisplayCase(3.8, 7.2, 0, LITERARY_EXHIBITS[12]);
+            addGlassDisplayCase(-3.8, -7.2, 0, LITERARY_EXHIBITS[2]);
+            addGlassDisplayCase(3.8, -7.2, 0, LITERARY_EXHIBITS[3]);
+            addGlassDisplayCase(-14.0, 0.5, Math.PI / 2, LITERARY_EXHIBITS[11]);
+            addGlassDisplayCase(14.0, 0.5, -Math.PI / 2, LITERARY_EXHIBITS[5]);
+
+            // Ghế gỗ, đèn lồng & chậu cây gốm
+            [[-14.0, -7.2], [14.0, -7.2], [-14.0, 7.5], [14.0, 7.5]].forEach(([bx, bz]) => {
+                const bg = new THREE.Group(); bg.position.set(bx, 0, bz);
+                const seat = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 0.85), woodFrameMat); seat.position.y = 0.5; seat.castShadow = true; bg.add(seat);
+                [-1.15, 1.15].forEach(lx => { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.75), woodFrameMat); leg.position.set(lx, 0.225, 0); bg.add(leg); });
+                scene.add(bg);
+                colliders.push({ minX: bx - 1.55, maxX: bx + 1.55, minZ: bz - 0.48, maxZ: bz + 0.48 });
+            });
+
+            [[-7.0, -6.2], [7.0, -6.2], [-7.0, 6.2], [7.0, 6.2]].forEach(([lx, lz]) => {
+                const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 8), woodFrameMat);
+                cord.position.set(lx, MUSEUM_CONFIG.wallHeight - 0.75, lz); scene.add(cord);
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), lanternMat);
+                body.scale.set(1, 1.25, 1); body.position.set(lx, MUSEUM_CONFIG.wallHeight - 1.65, lz); scene.add(body);
+            });
+
+            const potMat = new THREE.MeshStandardMaterial({ map: createBienHoaCeramicTexture(), roughness: 0.3 });
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
+            [[-16.8, -16.8], [16.8, -16.8], [-16.8, 16.8], [16.8, 16.8]].forEach(([px, pz]) => {
+                const tree = new THREE.Group(); tree.position.set(px, 0, pz);
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.85, 20), potMat); pot.position.y = 0.425; pot.castShadow = true; tree.add(pot);
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 1.3, 10), trunkMat); trunk.position.y = 1.35; tree.add(trunk);
+                [[0, 2.25, 0, 0.65], [0.35, 1.95, 0.2, 0.45], [-0.35, 2.0, -0.2, 0.48]].forEach(([fx, fy, fz, fr]) => {
+                    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(fr, 1), leafMat); crown.position.set(fx, fy, fz); crown.castShadow = true; tree.add(crown);
+                });
+                scene.add(tree);
+                colliders.push({ minX: px - 0.6, maxX: px + 0.6, minZ: pz - 0.6, maxZ: pz + 0.6 });
+            });
+        }
+
+        // ============================================================================
+        // 7. DI CHUYỂN KHÁCH (THỦ CÔNG + TỰ ĐỘNG THEO HDV) & CAMERA 360°
+        // ============================================================================
+        function updateCharacterAnimation(dt) {
+            if (!playerGroup || !playerParts.leftLeg) return;
+            if (!playerState.isGrounded) {
+                playerParts.leftLeg.rotation.x = THREE.MathUtils.lerp(playerParts.leftLeg.rotation.x, 0.4, dt * 10);
+                playerParts.rightLeg.rotation.x = THREE.MathUtils.lerp(playerParts.rightLeg.rotation.x, -0.35, dt * 10);
+                playerParts.leftArm.rotation.x = THREE.MathUtils.lerp(playerParts.leftArm.rotation.x, -0.65, dt * 10);
+                playerParts.rightArm.rotation.x = THREE.MathUtils.lerp(playerParts.rightArm.rotation.x, -0.65, dt * 10);
+                return;
+            }
+            if (playerState.isMoving) {
+                const speedFactor = playerState.isRunning ? 14 : 9.5;
+                const swingAmp = playerState.isRunning ? 0.72 : 0.48;
+                playerState.animTime += dt * speedFactor;
+                const swing = Math.sin(playerState.animTime) * swingAmp;
+                playerParts.leftLeg.rotation.x = swing; playerParts.rightLeg.rotation.x = -swing;
+                playerParts.leftArm.rotation.x = -swing * 0.75; playerParts.rightArm.rotation.x = swing * 0.75;
+                const fLeg = Math.max(Math.abs(swing), 0.15);
+                playerParts.frontFlap.rotation.x = -fLeg * 0.55; playerParts.backFlap.rotation.x = fLeg * 0.5 + 0.08;
+                playerParts.bodyPivot.position.y = 0.78 + Math.abs(Math.cos(playerState.animTime)) * 0.05;
+                playerParts.bodyPivot.rotation.x = playerState.isRunning ? 0.1 : 0.04;
+            } else {
+                playerState.animTime += dt * 2.4;
+                const breathe = Math.sin(playerState.animTime) * 0.018;
+                playerParts.leftLeg.rotation.x = THREE.MathUtils.lerp(playerParts.leftLeg.rotation.x, 0, dt * 10);
+                playerParts.rightLeg.rotation.x = THREE.MathUtils.lerp(playerParts.rightLeg.rotation.x, 0, dt * 10);
+                playerParts.leftArm.rotation.x = THREE.MathUtils.lerp(playerParts.leftArm.rotation.x, 0, dt * 10);
+                playerParts.rightArm.rotation.x = THREE.MathUtils.lerp(playerParts.rightArm.rotation.x, 0, dt * 10);
+                playerParts.frontFlap.rotation.x = THREE.MathUtils.lerp(playerParts.frontFlap.rotation.x, -0.04, dt * 8);
+                playerParts.backFlap.rotation.x = THREE.MathUtils.lerp(playerParts.backFlap.rotation.x, 0.05, dt * 8);
+                playerParts.bodyPivot.position.y = 0.78 + breathe * 0.5;
+                playerParts.bodyPivot.rotation.x = THREE.MathUtils.lerp(playerParts.bodyPivot.rotation.x, 0, dt * 10);
+            }
+        }
+
+        function resolveCollisions(pos) {
+            const r = MUSEUM_CONFIG.playerRadius;
+            const halfW = MUSEUM_CONFIG.width / 2 - 0.5, halfD = MUSEUM_CONFIG.depth / 2 - 0.5;
+            pos.x = Math.max(-halfW + r, Math.min(halfW - r, pos.x));
+            pos.z = Math.max(-halfD + r, Math.min(halfD - r, pos.z));
+            for (let i = 0; i < colliders.length; i++) {
+                const box = colliders[i];
+                const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
+                const cz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+                const dx = pos.x - cx, dz = pos.z - cz, distSq = dx * dx + dz * dz;
+                if (distSq < r * r) {
+                    const dist = Math.sqrt(distSq);
+                    if (dist > 0.0001) { pos.x += (dx / dist) * (r - dist); pos.z += (dz / dist) * (r - dist); }
+                    else pos.z += r;
+                }
+            }
+        }
+
+        function updatePlayerMovement(dt) {
+            if (!playerGroup) return;
+            if (!museumStarted) {
+                playerState.rotationY += dt * 0.65;
+                playerGroup.position.copy(playerState.position);
+                playerGroup.rotation.y = playerState.rotationY;
+                return;
+            }
+            if (isModalOpen) { playerState.isMoving = false; return; }
+
+            const goForward = activeCodes.has('KeyW') || activeCodes.has('ArrowUp') || keys.w;
+            const goBackward = activeCodes.has('KeyS') || activeCodes.has('ArrowDown') || keys.s;
+            const goLeft = activeCodes.has('KeyA') || activeCodes.has('ArrowLeft') || keys.a;
+            const goRight = activeCodes.has('KeyD') || activeCodes.has('ArrowRight') || keys.d;
+            const isShift = activeCodes.has('ShiftLeft') || activeCodes.has('ShiftRight') || keys.shift;
+            const isSpace = activeCodes.has('Space') || keys.space;
+
+            let moveForward = (goForward ? 1 : 0) - (goBackward ? 1 : 0);
+            let moveRight = (goRight ? 1 : 0) - (goLeft ? 1 : 0);
+            if (joystickInput.active) { moveRight += joystickInput.x; moveForward -= joystickInput.y; }
+
+            const inputLen = Math.hypot(moveForward, moveRight);
+            if (inputLen > 0.05) {
+                // Khách tự bấm phím/joystick -> tự động nhường quyền điều khiển tay
+                if (guideState.active && guideState.autoFollow) {
+                    guideState.autoFollow = false;
+                    const btn = document.getElementById('btn-auto-follow');
+                    btn.textContent = '🚶 Theo HDV: Tắt';
+                    btn.classList.remove('active');
+                }
+                if (inputLen > 1) { moveForward /= inputLen; moveRight /= inputLen; }
+                playerState.isMoving = true; playerState.isRunning = isShift;
+                const fwd = new THREE.Vector3(-Math.sin(cameraState.yaw), 0, -Math.cos(cameraState.yaw));
+                const rgt = new THREE.Vector3(Math.cos(cameraState.yaw), 0, -Math.sin(cameraState.yaw));
+                const moveDir = new THREE.Vector3().addScaledVector(fwd, moveForward).addScaledVector(rgt, moveRight).normalize();
+                const speed = playerState.isRunning ? MUSEUM_CONFIG.runSpeed : MUSEUM_CONFIG.walkSpeed;
+                playerState.position.x += moveDir.x * speed * dt;
+                playerState.position.z += moveDir.z * speed * dt;
+                if (!cameraState.isFirstPerson) {
+                    const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+                    let diff = targetAngle - playerState.rotationY;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    playerState.rotationY += diff * Math.min(1, dt * 14);
+                }
+            } else if (guideState.active && guideState.autoFollow && !guideState.paused) {
+                // Chế độ tự động đi theo sau Hướng dẫn viên
+                const distToGuide = Math.hypot(guideState.position.x - playerState.position.x, guideState.position.z - playerState.position.z);
+                if (distToGuide > 2.25) {
+                    const dx = guideState.position.x - playerState.position.x;
+                    const dz = guideState.position.z - playerState.position.z;
+                    const speed = Math.min(4.3, distToGuide * 1.8);
+                    playerState.position.x += (dx / distToGuide) * speed * dt;
+                    playerState.position.z += (dz / distToGuide) * speed * dt;
+                    playerState.isMoving = true; playerState.isRunning = false;
+
+                    const targetAngle = Math.atan2(dx, dz);
+                    let diff = targetAngle - playerState.rotationY;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    playerState.rotationY += diff * Math.min(1, dt * 10);
+                } else {
+                    playerState.isMoving = false; playerState.isRunning = false;
+                    // Khi dừng tại trạm, xoay mặt nhìn về phía hiện vật/HDV
+                    const st = TOUR_ITINERARY[guideState.stationIndex];
+           
+const lookX = (st && st.face && st.exhibitIdx !== null) ? st.face[0] : guideState.position.x;
+                    const lookZ = (st && st.face && st.exhibitIdx !== null) ? st.face[1] : guideState.position.z;
+                    const lx = lookX - playerState.position.x;
+                    const lz = lookZ - playerState.position.z;
+                    const targetAngle = Math.atan2(lx, lz);
+                    let diff = targetAngle - playerState.rotationY;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    playerState.rotationY += diff * Math.min(1, dt * 6);
+                }
+            } else {
+                playerState.isMoving = false;
+                playerState.isRunning = false;
+            }
+
+            if (cameraState.isFirstPerson) {
+                playerState.rotationY = cameraState.yaw + Math.PI;
+            }
+
+            if (isSpace && playerState.isGrounded) {
+                playerState.velocity.y = MUSEUM_CONFIG.jumpForce;
+                playerState.isGrounded = false;
+            }
+
+            playerState.velocity.y -= MUSEUM_CONFIG.gravity * dt;
+            playerState.position.y += playerState.velocity.y * dt;
+
+            if (playerState.position.y <= 0) {
+                playerState.position.y = 0;
+                playerState.velocity.y = 0;
+                playerState.isGrounded = true;
+            }
+
+            resolveCollisions(playerState.position);
+
+            playerGroup.position.copy(playerState.position);
+            playerGroup.rotation.y = playerState.rotationY;
+
+            playerParts.shadowDisc.position.y = -playerState.position.y + 0.015;
+            const sScale = Math.max(0.5, 1 - playerState.position.y * 0.25);
+            playerParts.shadowDisc.scale.set(sScale, sScale, 1);
+        }
+
+        function updateCamera(dt) {
+            if (!playerGroup) return;
+
+            if (!museumStarted) {
+                playerGroup.visible = true;
+                const focusTarget = new THREE.Vector3(playerState.position.x, 1.05, playerState.position.z);
+                const previewCamPos = new THREE.Vector3(playerState.position.x, 1.4, playerState.position.z + 3.4);
+                camera.position.lerp(previewCamPos, Math.min(1, dt * 8));
+                camera.lookAt(focusTarget);
+                return;
+            }
+
+            // Tự động xoay nhẹ góc nhìn khi đang bật chế độ Tự theo HDV và khách không kéo chuột
+            if (guideState.active && guideState.autoFollow && !cameraState.isDragging && !isModalOpen && !cameraState.isFirstPerson) {
+                const desiredYaw = playerState.rotationY + Math.PI;
+                let yawDiff = desiredYaw - cameraState.yaw;
+                while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+                while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+                cameraState.yaw += yawDiff * Math.min(1, dt * 2.5);
+            }
+
+            if (cameraState.isFirstPerson) {
+                playerGroup.visible = false;
+                const eyePos = new THREE.Vector3(playerState.position.x, playerState.position.y + 1.62, playerState.position.z);
+                camera.position.copy(eyePos);
+                const lookDir = new THREE.Vector3(
+                    -Math.sin(cameraState.yaw) * Math.cos(cameraState.pitch),
+                    -Math.sin(cameraState.pitch),
+                    -Math.cos(cameraState.yaw) * Math.cos(cameraState.pitch)
+                );
+                camera.lookAt(eyePos.clone().add(lookDir));
+            } else {
+                playerGroup.visible = true;
+                const targetPos = new THREE.Vector3(playerState.position.x, playerState.position.y + 1.42, playerState.position.z);
+                const offsetX = Math.sin(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+                const offsetY = Math.sin(cameraState.pitch) * cameraState.distance;
+                const offsetZ = Math.cos(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+
+                const desiredPos = new THREE.Vector3(targetPos.x + offsetX, targetPos.y + offsetY, targetPos.z + offsetZ);
+                const margin = 0.5;
+                const maxW = MUSEUM_CONFIG.width / 2 - margin;
+                const maxD = MUSEUM_CONFIG.depth / 2 - margin;
+                desiredPos.x = Math.max(-maxW, Math.min(maxW, desiredPos.x));
+                desiredPos.z = Math.max(-maxD, Math.min(maxD, desiredPos.z));
+                desiredPos.y = Math.max(0.45, Math.min(MUSEUM_CONFIG.wallHeight - 0.5, desiredPos.y));
+
+                camera.position.lerp(desiredPos, Math.min(1, dt * 16));
+                camera.lookAt(targetPos);
+            }
+        }
+
+        // ============================================================================
+        // 8. INPUT, BẢNG THÔNG TIN CHI TIẾT & VÒNG LẶP RENDER
+        // ============================================================================
+        function setupInputs() {
+            window.addEventListener('keydown', (e) => {
+                activeCodes.add(e.code);
+                const k = e.key ? e.key.toLowerCase() : '';
+                if (k === 'w') keys.w = true;
+                if (k === 'a') keys.a = true;
+                if (k === 's') keys.s = true;
+                if (k === 'd') keys.d = true;
+                if (e.key === 'Shift') keys.shift = true;
+                if (e.code === 'Space') keys.space = true;
+
+                if (museumStarted && !isModalOpen && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                    e.preventDefault();
+                }
+
+                if (e.code === 'KeyE' && museumStarted) {
+                    if (isModalOpen) closeExhibitModal();
+                    else if (currentNearestExhibit) openNearestExhibit();
+                    else if (guideState.active) openGuideStationExhibit();
+                }
+                if (e.code === 'Escape' && isModalOpen) closeExhibitModal();
+            });
+
+            window.addEventListener('keyup', (e) => {
+                activeCodes.delete(e.code);
+                const k = e.key ? e.key.toLowerCase() : '';
+                if (k === 'w') keys.w = false;
+                if (k === 'a') keys.a = false;
+                if (k === 's') keys.s = false;
+                if (k === 'd') keys.d = false;
+                if (e.key === 'Shift') keys.shift = false;
+                if (e.code === 'Space') keys.space = false;
+            });
+
+            window.addEventListener('blur', () => {
+                activeCodes.clear();
+                keys.w = keys.a = keys.s = keys.d = keys.shift = keys.space = false;
+            });
+
+            const container = document.getElementById('canvas-container');
+            container.addEventListener('mousedown', (e) => {
+                if (!museumStarted || isModalOpen) return;
+                cameraState.isDragging = true;
+                cameraState.lastMouseX = e.clientX;
+                cameraState.lastMouseY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { cameraState.isDragging = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!cameraState.isDragging || isModalOpen) return;
+                const dx = e.clientX - cameraState.lastMouseX;
+                const dy = e.clientY - cameraState.lastMouseY;
+                cameraState.lastMouseX = e.clientX;
+                cameraState.lastMouseY = e.clientY;
+                cameraState.yaw -= dx * 0.0055;
+                cameraState.pitch = Math.max(-0.42, Math.min(1.1, cameraState.pitch + dy * 0.0045));
+            });
+
+            container.addEventListener('wheel', (e) => {
+                if (!museumStarted || isModalOpen) return;
+                e.preventDefault();
+                if (!cameraState.isFirstPerson) {
+                    cameraState.distance = Math.max(cameraState.minDistance, Math.min(cameraState.maxDistance, cameraState.distance + e.deltaY * 0.004));
+                }
+            }, { passive: false });
+
+            let touchCamId = null, lastTouchX = 0, lastTouchY = 0;
+            container.addEventListener('touchstart', (e) => {
+                if (!museumStarted || isModalOpen) return;
+                if (touchCamId === null && e.changedTouches.length > 0) {
+                    const t = e.changedTouches[0];
+                    touchCamId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY;
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchmove', (e) => {
+                if (!museumStarted || isModalOpen) return;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (t.identifier === touchCamId) {
+                        const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY;
+                        lastTouchX = t.clientX; lastTouchY = t.clientY;
+                        cameraState.yaw -= dx * 0.007;
+                        cameraState.pitch = Math.max(-0.42, Math.min(1.1, cameraState.pitch + dy * 0.006));
+                    }
+                }
+            }, { passive: true });
+
+            container.addEventListener('touchend', (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === touchCamId) touchCamId = null;
+                }
+            });
+
+            const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+            let joyTouchId = null;
+            joyZone.addEventListener('touchstart', (e) => {
+                e.stopPropagation();
+                if (joyTouchId === null && e.changedTouches.length > 0) {
+                    joyTouchId = e.changedTouches[0].identifier;
+                    joystickInput.active = true;
+                    updateJoystick(e.changedTouches[0]);
+                }
+            }, { passive: false });
+            joyZone.addEventListener('touchmove', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joyTouchId) updateJoystick(e.changedTouches[i]);
+                }
+            }, { passive: false });
+            const resetJoystick = (e) => {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === joyTouchId) {
+                        joyTouchId = null; joystickInput.active = false;
+                        joystickInput.x = 0; joystickInput.y = 0;
+                        joyKnob.style.transform = 'translate(0px, 0px)';
+                    }
+                }
+            };
+            joyZone.addEventListener('touchend', resetJoystick);
+            joyZone.addEventListener('touchcancel', resetJoystick);
+
+            function updateJoystick(touch) {
+                const rect = joyZone.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2, maxR = rect.width / 2 - 20;
+                let dx = touch.clientX - cx, dy = touch.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                joystickInput.x = dx / maxR; joystickInput.y = dy / maxR;
+            }
+
+            document.getElementById('mobile-jump-btn').addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (playerState.isGrounded && museumStarted && !isModalOpen) {
+                    playerState.velocity.y = MUSEUM_CONFIG.jumpForce;
+                    playerState.isGrounded = false;
+                }
+            });
+        }
+
+        function updateZoneAndProximity() {
+            if (!museumStarted) return;
+            const px = playerState.position.x, pz = playerState.position.z;
+
+            let zone = 'Sảnh Văn Hiến Trấn Biên';
+            if (Math.abs(px) < 5.0 && Math.abs(pz) < 4.6) zone = 'Khu Trung Tâm • Sa Bàn Chiến Khu Đ';
+            else if (pz > 10) zone = 'Cổng Tam Quan Văn Miếu';
+            else if (pz < -9 && Math.abs(px) < 5) zone = 'Bia Văn Miếu Trấn Biên & Gốm Biên Hòa';
+            else if (pz < -11) zone = 'Hành Lang Danh Nhân Biên Hòa';
+            else if (px < -9.6) zone = 'Cánh Tây • Thi Ca & Văn Học Dân Gian';
+            else if (px > 9.6) zone = 'Cánh Đông • Văn Xuôi & Đương Đại';
+            document.getElementById('current-zone-label').textContent = zone;
+
+            let nearest = null, minDist = 3.2;
+            for (let i = 0; i < exhibitSpots.length; i++) {
+                const s = exhibitSpots[i];
+                const d = Math.hypot(px - s.position.x, pz - s.position.z);
+                if (d < minDist) { minDist = d; nearest = s.exhibit; }
+            }
+
+            // Nếu đang đi cùng HDV và đứng cạnh trạm hiện tại thì tự nhận diện hiện vật trạm đó
+            if (!nearest && guideState.active) {
+                const st = TOUR_ITINERARY[guideState.stationIndex];
+                const distGuide = Math.hypot(px - guideState.position.x, pz - guideState.position.z);
+                if (st && st.exhibitIdx !== null && distGuide < 3.4) {
+                    nearest = LITERARY_EXHIBITS[st.exhibitIdx];
+                }
+            }
+
+            currentNearestExhibit = nearest;
+            const toast = document.getElementById('proximity-toast');
+            // Khi đang mở hộp thoại HDV ở góc dưới, đẩy toast lên nhẹ để không đè nhau trên màn nhỏ
+            toast.style.bottom = guideState.active ? '290px' : '';
+
+            if (nearest && !isModalOpen && !guideState.active) {
+                document.getElementById('toast-title').textContent = nearest.title;
+                document.getElementById('toast-desc').textContent = `${nearest.author} • Nhấn [E] xem ảnh thật & toàn văn`;
+                toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+                toast.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
+            } else {
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+                toast.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+            }
+        }
+
+        function renderSaBanChips(selectedIdx = -1) {
+            const chipsContainer = document.getElementById('saban-chips');
+            chipsContainer.innerHTML = '';
+
+            const overviewBtn = document.createElement('button');
+            overviewBtn.type = 'button';
+            overviewBtn.textContent = '★ Tổng quan Sa bàn';
+            overviewBtn.className = `px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                selectedIdx === -1 ? 'bg-red-800 text-amber-100 border-red-900' : 'bg-amber-900/10 text-amber-950 border-amber-900/20 hover:bg-amber-900/20'
+            }`;
+            overviewBtn.onclick = () => selectSaBanPoint(-1);
+            chipsContainer.appendChild(overviewBtn);
+
+            SA_BAN_LOCATIONS.forEach((loc, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = loc.shortName;
+                btn.className = `px-2.5 py-1 rounded-lg text-[11px] font-medium transition border ${
+                    selectedIdx === idx ? 'bg-red-800 text-amber-100 border-red-900' : 'bg-amber-900/10 text-amber-950 border-amber-900/20 hover:bg-amber-900/20'
+                }`;
+                btn.onclick = () => selectSaBanPoint(idx);
+                chipsContainer.appendChild(btn);
+            });
+        }
+
+        function selectSaBanPoint(idx) {
+            renderSaBanChips(idx);
+            const geoEl = document.getElementById('modal-geo');
+            const ex = LITERARY_EXHIBITS[14];
+
+            setModalImageWithFallback(
+                document.getElementById('modal-visual-img'),
+                buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl, ex.portraitExtraUrl)
+            );
+            document.getElementById('modal-artifact-box').classList.add('hidden');
+
+            if (idx === -1) {
+                document.getElementById('modal-badge').textContent = ex.badge;
+                document.getElementById('modal-title').textContent = ex.title;
+                document.getElementById('modal-author').textContent = ex.author;
+                document.getElementById('modal-visual-caption').textContent = ex.caption;
+                document.getElementById('modal-bio-heading').textContent = 'Thông tin Sa bàn Lịch sử';
+                document.getElementById('modal-bio').textContent = ex.bio;
+                document.getElementById('modal-work-heading').textContent = ex.workHeading;
+                document.getElementById('modal-fulltext').textContent = ex.fullText;
+                geoEl.classList.add('hidden');
+            } else {
+                const loc = SA_BAN_LOCATIONS[idx];
+                document.getElementById('modal-badge').textContent = `Sa Bàn Chiến Khu Đ • ${loc.category}`;
+                document.getElementById('modal-title').textContent = loc.name;
+                document.getElementById('modal-author').textContent = 'Điểm di tích trên Sa bàn Trung tâm';
+                document.getElementById('modal-visual-caption').textContent = loc.name;
+                document.getElementById('modal-bio-heading').textContent = 'Lịch sử hình thành & Vai trò';
+                document.getElementById('modal-bio').textContent = loc.description;
+                document.getElementById('modal-work-heading').textContent = 'Tư liệu địa danh Chiến khu Đ';
+                document.getElementById('modal-fulltext').textContent = `“${loc.name}” là một trong 11 tọa độ lịch sử – thủy văn tiêu biểu được phục dựng trên Sa bàn Chiến khu Đ, góp phần làm nên truyền thống “Miền Đông gian lao mà anh dũng” của quân và dân Đồng Nai.`;
+                geoEl.textContent = `📍 Vị trí địa lý trên sa bàn: ${loc.geo}`;
+                geoEl.classList.remove('hidden');
+            }
+        }
+
+        function openNearestExhibit() {
+            if (!currentNearestExhibit) return;
+            isModalOpen = true;
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+
+            const ex = currentNearestExhibit;
+            const saBanNav = document.getElementById('saban-points-nav');
+            const geoEl = document.getElementById('modal-geo');
+            const artifactBox = document.getElementById('modal-artifact-box');
+
+            if (ex.isSaBan) {
+                saBanNav.classList.remove('hidden');
+                selectSaBanPoint(-1);
+            } else {
+                saBanNav.classList.add('hidden');
+                geoEl.classList.add('hidden');
+
+                document.getElementById('modal-badge').textContent = ex.badge;
+                document.getElementById('modal-title').textContent = ex.title;
+                document.getElementById('modal-author').textContent = ex.author;
+                document.getElementById('modal-visual-caption').textContent = ex.caption;
+                document.getElementById('modal-bio-heading').textContent = 'Thông tin Tác giả & Sự nghiệp Văn chương';
+                document.getElementById('modal-bio').textContent = ex.bio;
+                document.getElementById('modal-work-heading').textContent = ex.workHeading;
+                document.getElementById('modal-fulltext').textContent = ex.fullText;
+
+                setModalImageWithFallback(
+                    document.getElementById('modal-visual-img'),
+                    buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl, ex.portraitExtraUrl)
+                );
+
+                if (ex.artifactUrl) {
+                    artifactBox.classList.remove('hidden');
+                    document.getElementById('modal-artifact-caption').textContent = ex.artifactCaption || 'Hiện vật trưng bày trong lồng kính';
+                    setModalImageWithFallback(
+                        document.getElementById('modal-artifact-img'),
+                        buildModalCandidateList(ex.artifactUrl, ex.artifactFallbackUrl)
+                    );
+                } else {
+                    artifactBox.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('exhibit-modal').classList.remove('hidden');
+        }
+
+        function closeExhibitModal() {
+            isModalOpen = false;
+            document.getElementById('exhibit-modal').classList.add('hidden');
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function setLightingMode(mode) {
+            ['day', 'sunset', 'night'].forEach(m => document.getElementById(`btn-light-${m}`).classList.remove('active'));
+            document.getElementById(`btn-light-${mode}`).classList.add('active');
+
+            if (mode === 'day') {
+                scene.background = new THREE.Color(0xf5e6d3); scene.fog.color = new THREE.Color(0xf5e6d3);
+                hemiLight.intensity = 0.75; ambientLight.intensity = 0.35;
+                sunLight.color = new THREE.Color(0xfff3d6); sunLight.intensity = 0.95;
+                skylightMat.emissiveIntensity = 0.25;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.0 : 0.5);
+            } else if (mode === 'sunset') {
+                scene.background = new THREE.Color(0xfdba74); scene.fog.color = new THREE.Color(0xfed7aa);
+                hemiLight.intensity = 0.52; ambientLight.intensity = 0.28;
+                sunLight.color = new THREE.Color(0xf97316); sunLight.intensity = 1.1;
+                skylightMat.emissiveIntensity = 0.4;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.25 : 0.8);
+            } else if (mode === 'night') {
+                scene.background = new THREE.Color(0x120b08); scene.fog.color = new THREE.Color(0x1a0f0a);
+                hemiLight.intensity = 0.28; ambientLight.intensity = 0.2;
+                sunLight.color = new THREE.Color(0xfde68a); sunLight.intensity = 0.22;
+                skylightMat.emissiveIntensity = 0.12;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.85 : 1.3);
+            }
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function toggleCameraView() {
+            cameraState.isFirstPerson = !cameraState.isFirstPerson;
+            const btnText = document.getElementById('cam-mode-text');
+            const btn = document.getElementById('btn-cam-mode');
+            if (cameraState.isFirstPerson) { btnText.textContent = 'Góc nhìn thứ 1'; btn.classList.add('active'); }
+            else { btnText.textContent = 'Góc nhìn thứ 3'; btn.classList.remove('active'); }
+            if (document.activeElement) document.activeElement.blur();
+        }
+
+        function updateChienKhuDSaBan(elapsed) {
+            for (const flag of saBanAnim.flags) {
+                const pos = flag.mesh.geometry.attributes.position, base = flag.basePositions;
+                for (let i = 0; i < pos.count; i++) {
+                    const x = base[i * 3];
+                    pos.setZ(i, base[i * 3 + 2] + Math.sin(x * 3.2 - elapsed * 5.2 + flag.phase) * 0.12 * (x / 2.1));
+                }
+                pos.needsUpdate = true;
+            }
+            for (const b of saBanAnim.beacons) {
+                const t = (elapsed * b.speed + b.offset) % 1;
+                b.mesh.position.copy(b.curve.getPointAt(t));
+                b.mesh.scale.setScalar(0.75 + 0.35 * Math.sin(elapsed * 8 + b.offset * 20));
+            }
+            for (const mat of saBanAnim.routeMats) mat.opacity = 0.78 + 0.18 * Math.sin(elapsed * 3.5);
+            if (saBanAnim.waterMesh) saBanAnim.waterMesh.position.y = saBanAnim.waterBaseLevel + Math.sin(elapsed * 1.4) * 0.025;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.elapsedTime;
+
+            updateTourGuide(dt, elapsed);
+            updatePlayerMovement(dt);
+            updateCharacterAnimation(dt);
+            updateCamera(dt);
+            updateZoneAndProximity();
+            updateChienKhuDSaBan(elapsed);
+
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
