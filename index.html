@@ -18,45 +18,118 @@
         .font-literary { font-family: 'Merriweather', serif; }
         #canvas-container { width: 100%; height: 100%; position: absolute; inset: 0; z-index: 1; cursor: grab; }
         #canvas-container:active { cursor: grabbing; }
+
         .heritage-panel {
-            background: rgba(22, 13, 9, 0.88);
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(217, 179, 108, 0.36);
-            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(145deg, rgba(30, 17, 11, 0.90), rgba(18, 10, 7, 0.92));
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(245, 196, 105, 0.38);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(254, 243, 199, 0.12);
         }
         .heritage-btn {
             background: rgba(255, 248, 235, 0.08);
-            border: 1px solid rgba(217, 179, 108, 0.25);
-            transition: all 0.18s ease;
+            border: 1px solid rgba(217, 179, 108, 0.28);
+            transition: all 0.2s ease;
         }
-        .heritage-btn:hover { background: rgba(217, 179, 108, 0.22); border-color: rgba(245, 158, 11, 0.65); }
-        .heritage-btn.active { background: rgba(180, 83, 9, 0.55); border-color: rgba(251, 191, 36, 0.9); color: #fde68a; }
+        .heritage-btn:hover {
+            background: rgba(217, 179, 108, 0.24);
+            border-color: rgba(251, 191, 36, 0.78);
+            transform: translateY(-1px);
+        }
+        .heritage-btn.active {
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.72), rgba(153, 27, 27, 0.72));
+            border-color: rgba(253, 224, 71, 0.92);
+            color: #fef08a;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
+        }
+        .gold-title {
+            background: linear-gradient(90deg, #fde68a, #fbbf24, #fef3c7, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .ornate-corner {
+            position: relative;
+        }
+        .ornate-corner::before, .ornate-corner::after {
+            content: '❖';
+            position: absolute;
+            color: rgba(251, 191, 36, 0.55);
+            font-size: 11px;
+            pointer-events: none;
+        }
+        .ornate-corner::before { top: 8px; left: 10px; }
+        .ornate-corner::after { top: 8px; right: 10px; }
+
         .select-card {
-            background: rgba(34, 20, 14, 0.88);
+            background: rgba(36, 20, 14, 0.9);
             border: 1.5px solid rgba(217, 179, 108, 0.28);
             transition: all 0.22s ease;
         }
-        .select-card:hover { border-color: rgba(251, 191, 36, 0.7); background: rgba(56, 30, 18, 0.94); }
+        .select-card:hover { border-color: rgba(251, 191, 36, 0.75); background: rgba(58, 31, 19, 0.95); }
         .select-card.selected {
             border-color: #fbbf24;
-            background: linear-gradient(135deg, rgba(153, 27, 27, 0.82), rgba(146, 64, 14, 0.82));
-            box-shadow: 0 0 18px rgba(245, 158, 11, 0.32);
+            background: linear-gradient(135deg, rgba(153, 27, 27, 0.86), rgba(146, 64, 14, 0.86));
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.36);
         }
         .select-card.selected-teal {
             border-color: #2dd4bf;
-            background: linear-gradient(135deg, rgba(15, 118, 110, 0.85), rgba(17, 94, 89, 0.85));
-            box-shadow: 0 0 18px rgba(45, 212, 191, 0.3);
+            background: linear-gradient(135deg, rgba(15, 118, 110, 0.88), rgba(17, 94, 89, 0.88));
+            box-shadow: 0 0 20px rgba(45, 212, 191, 0.34);
         }
+
+        /* Thanh chỉnh âm lượng 0 - 100% */
+        input[type="range"].heritage-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+            background: linear-gradient(to right, #fbbf24 0%, #f59e0b 75%, rgba(255,255,255,0.18) 75%, rgba(255,255,255,0.18) 100%);
+        }
+        input[type="range"].heritage-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fef08a;
+            border: 2px solid #b45309;
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].heritage-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+        }
+        input[type="range"].heritage-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fef08a;
+            border: 2px solid #b45309;
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+        }
+
+        /* Sóng nhạc nhảy khi đang phát */
+        .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+        .eq-bar { width: 2.5px; height: 4px; background: #fde047; border-radius: 2px; transition: height 0.2s; }
+        .music-playing .eq-bar:nth-child(1) { animation: eqBounce 0.75s infinite ease-in-out; }
+        .music-playing .eq-bar:nth-child(2) { animation: eqBounce 0.55s infinite ease-in-out 0.15s; }
+        .music-playing .eq-bar:nth-child(3) { animation: eqBounce 0.85s infinite ease-in-out 0.3s; }
+        @keyframes eqBounce {
+            0%, 100% { height: 3px; }
+            50% { height: 12px; }
+        }
+
         #joystick-zone {
             position: fixed; bottom: 20px; left: 20px; width: 96px; height: 96px;
-            border-radius: 50%; background: rgba(24, 15, 11, 0.62);
-            border: 2px solid rgba(251, 191, 36, 0.45); backdrop-filter: blur(6px);
+            border-radius: 50%; background: rgba(24, 15, 11, 0.65);
+            border: 2px solid rgba(251, 191, 36, 0.5); backdrop-filter: blur(6px);
             z-index: 30; touch-action: none; display: none;
         }
         #joystick-knob {
             position: absolute; top: 50%; left: 50%; width: 38px; height: 38px;
             margin-top: -19px; margin-left: -19px; border-radius: 50%;
-            background: rgba(245, 158, 11, 0.92); box-shadow: 0 0 12px rgba(245, 158, 11, 0.55); pointer-events: none;
+            background: rgba(245, 158, 11, 0.94); box-shadow: 0 0 14px rgba(245, 158, 11, 0.65); pointer-events: none;
         }
         @media (pointer: coarse), (max-width: 768px) {
             #joystick-zone { display: block; }
@@ -71,32 +144,31 @@
     <!-- 3D Viewport -->
     <div id="canvas-container"></div>
 
-    <!-- Nhạc nền Hello Vietnam (đổi src thành tên file MP3 cùng thư mục hoặc chọn bằng nút 📂) -->
+    <!-- Nhạc nền duy nhất: Hello Vietnam (đặt file hello-vietnam.mp3 cùng thư mục với file HTML này) -->
     <audio id="bgm-audio" src="hello-vietnam.mp3" loop preload="auto"></audio>
-    <input type="file" id="bgm-file-input" accept="audio/*" class="hidden" onchange="handleMusicFileUpload(event)" />
 
     <!-- Màn hình chờ -->
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#140c08] transition-opacity duration-500">
-        <div class="w-12 h-12 border-4 border-amber-400/20 border-t-amber-400 rounded-full animate-spin mb-3"></div>
-        <h2 class="font-literary text-base sm:text-xl font-bold text-amber-200 tracking-wide">Đang kiến tạo Bảo Tàng Đồng Nai 3D...</h2>
-        <p class="text-xs text-amber-100/65 mt-1">Đang tải không gian Trấn Biên, Sa bàn Chiến khu Đ &amp; tư liệu ảnh thật</p>
+        <div class="w-14 h-14 border-4 border-amber-400/20 border-t-amber-400 rounded-full animate-spin mb-4 shadow-[0_0_24px_rgba(245,158,11,0.3)]"></div>
+        <h2 class="font-literary text-base sm:text-xl font-bold gold-title tracking-wide">Đang kiến tạo Bảo Tàng Đồng Nai 3D...</h2>
+        <p class="text-xs text-amber-100/70 mt-1.5">Đang tải không gian Văn Miếu Trấn Biên, Sa bàn Chiến khu Đ &amp; tư liệu ảnh thật</p>
     </div>
 
     <!-- MÀN HÌNH CHỌN NHÂN VẬT & HÌNH THỨC THAM QUAN -->
     <div id="character-select-screen" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
-        <div class="text-center pointer-events-auto max-w-2xl mx-auto heritage-panel rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3.5">
-            <p class="text-[10px] sm:text-xs uppercase tracking-[0.2em] text-amber-400 font-semibold">
-                Văn Hiến Trấn Biên • Đất &amp; Người Đồng Nai
+        <div class="text-center pointer-events-auto max-w-2xl w-full mx-auto heritage-panel ornate-corner rounded-2xl px-6 py-3 sm:px-8 sm:py-4">
+            <p class="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-amber-400 font-semibold">
+                ✦ Văn Hiến Trấn Biên • Đất &amp; Người Đồng Nai ✦
             </p>
-            <h1 class="font-literary text-base sm:text-2xl font-bold text-amber-50 mt-0.5">
+            <h1 class="font-literary text-lg sm:text-2xl font-bold gold-title mt-1">
                 Bảo Tàng Văn Học &amp; Lịch Sử Đồng Nai 3D
             </h1>
         </div>
 
-        <div class="pointer-events-auto max-w-2xl w-full mx-auto heritage-panel rounded-2xl p-3.5 sm:p-5 space-y-3">
+        <div class="pointer-events-auto max-w-2xl w-full mx-auto heritage-panel ornate-corner rounded-2xl p-4 sm:p-5 space-y-3">
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" id="opt-male" onclick="previewGenderInScene('male')" class="select-card selected rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-red-700/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-base">👨</div>
+                    <div class="w-9 h-9 rounded-lg bg-red-700/85 border border-amber-300/45 flex items-center justify-center shrink-0 text-base shadow">👨</div>
                     <div>
                         <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Áo dài Nam</div>
                         <div class="text-[10px] sm:text-[11px] text-amber-100/70">Đỏ sao vàng, quần trắng</div>
@@ -104,7 +176,7 @@
                 </button>
 
                 <button type="button" id="opt-female" onclick="previewGenderInScene('female')" class="select-card rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-red-700/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-base">👩</div>
+                    <div class="w-9 h-9 rounded-lg bg-red-700/85 border border-amber-300/45 flex items-center justify-center shrink-0 text-base shadow">👩</div>
                     <div>
                         <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Áo dài Nữ</div>
                         <div class="text-[10px] sm:text-[11px] text-amber-100/70">Đỏ sao vàng, nón lá</div>
@@ -114,7 +186,7 @@
 
             <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" id="mode-guided" onclick="selectEntryTourMode('guided')" class="select-card selected-teal rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-teal-700/85 border border-teal-300/50 flex items-center justify-center shrink-0 text-base">🎙️</div>
+                    <div class="w-9 h-9 rounded-lg bg-teal-700/85 border border-teal-300/50 flex items-center justify-center shrink-0 text-base shadow">🎙️</div>
                     <div>
                         <div class="font-literary font-bold text-xs sm:text-sm text-teal-100">Đi cùng HDV</div>
                         <div class="text-[10px] text-amber-100/75 leading-tight">Dẫn 22 trạm &amp; thuyết minh</div>
@@ -122,7 +194,7 @@
                 </button>
 
                 <button type="button" id="mode-free" onclick="selectEntryTourMode('free')" class="select-card rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-amber-800/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-base">🧭</div>
+                    <div class="w-9 h-9 rounded-lg bg-amber-800/80 border border-amber-300/40 flex items-center justify-center shrink-0 text-base shadow">🧭</div>
                     <div>
                         <div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Tự tham quan</div>
                         <div class="text-[10px] text-amber-100/75 leading-tight">Dạo tự do &amp; chạm để xem</div>
@@ -130,30 +202,47 @@
                 </button>
             </div>
 
-            <button type="button" onclick="enterMuseum()" class="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-red-700 via-amber-700 to-teal-700 hover:from-red-600 hover:to-teal-600 text-white font-semibold text-sm shadow-xl border border-amber-300/35 transition-all active:scale-[0.99]">
-                Bước vào Bảo Tàng Đồng Nai →
+            <button type="button" onclick="enterMuseum()" class="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-red-700 via-amber-600 to-teal-700 hover:from-red-600 hover:via-amber-500 hover:to-teal-600 text-white font-semibold text-sm shadow-xl border border-amber-300/45 transition-all active:scale-[0.99]">
+                ✦ Bước vào Bảo Tàng Đồng Nai →
             </button>
         </div>
     </div>
 
-    <!-- HUD GỌN NHẸ TRÊN CÙNG -->
+    <!-- HUD TRÊN CÙNG -->
     <div id="museum-hud" class="hidden fixed top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
         <div class="heritage-panel rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 pointer-events-auto flex items-center gap-2 min-w-0">
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-red-700 to-amber-600 flex items-center justify-center border border-amber-300/30 shrink-0">
+            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-red-700 to-amber-600 flex items-center justify-center border border-amber-300/40 shrink-0 shadow">
                 <span class="text-amber-100 font-literary font-bold text-xs">ĐN</span>
             </div>
             <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                    <span class="font-literary font-bold text-[11px] sm:text-xs text-amber-100 truncate hidden sm:inline">BẢO TÀNG ĐỒNG NAI</span>
-                    <span id="passport-badge" onclick="openMapModal()" class="cursor-pointer text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0" title="Sổ tay Di sản đã xem">
+                    <span class="font-literary font-bold text-[11px] sm:text-xs gold-title truncate hidden sm:inline">BẢO TÀNG ĐỒNG NAI</span>
+                    <span id="passport-badge" onclick="openMapModal()" class="cursor-pointer text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/35 shrink-0 hover:bg-amber-500/30 transition" title="Sổ tay Di sản đã xem">
                         🏆 <span id="passport-count">0</span>/15
                     </span>
                 </div>
-                <p id="current-zone-label" class="text-[10px] sm:text-[11px] text-amber-300/90 truncate max-w-[125px] sm:max-w-[230px]">Sảnh Văn Hiến Trấn Biên</p>
+                <p id="current-zone-label" class="text-[10px] sm:text-[11px] text-amber-200/90 truncate max-w-[115px] sm:max-w-[215px]">Sảnh Văn Hiến Trấn Biên</p>
             </div>
         </div>
 
-        <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto overflow-x-auto max-w-[68vw] sm:max-w-none">
+        <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto overflow-x-auto max-w-[72vw] sm:max-w-none pb-0.5">
+            <!-- BỘ ĐIỀU KHIỂN NHẠC HELLO VIETNAM + ÂM LƯỢNG 0-100% -->
+            <div id="music-widget" class="heritage-panel rounded-xl px-1.5 py-1 flex items-center gap-1.5 shrink-0 border-amber-400/45">
+                <button type="button" onclick="toggleAmbientMusic()" id="btn-music" class="heritage-btn px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5" title="Phát / Tạm dừng bài Hello Vietnam">
+                    <span>🎵</span>
+                    <span class="eq-bars" id="music-eq">
+                        <span class="eq-bar"></span>
+                        <span class="eq-bar"></span>
+                        <span class="eq-bar"></span>
+                    </span>
+                    <span class="hidden xl:inline text-amber-100">Hello Vietnam</span>
+                </button>
+                <div class="h-4 w-px bg-amber-400/25"></div>
+                <button type="button" onclick="toggleMuteMusic()" id="btn-mute" class="px-1 py-0.5 rounded text-xs hover:bg-white/10 transition" title="Bật / Tắt tiếng">🔊</button>
+                <input type="range" id="volume-slider" min="0" max="100" value="75" oninput="setMusicVolume(this.value)" class="heritage-slider w-14 sm:w-20" title="Điều chỉnh âm lượng (0% - 100%)">
+                <span id="volume-percent" class="text-[10px] sm:text-[11px] font-bold text-amber-300 w-8 text-right tabular-nums">75%</span>
+            </div>
+
             <button type="button" onclick="toggleGuidedTourFromHud()" id="btn-toggle-guide" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-teal-200 border-teal-400/40 shrink-0" title="Bật/Tắt Hướng dẫn viên">
                 🎙️ <span id="btn-guide-label" class="hidden md:inline">Gọi HDV</span>
             </button>
@@ -162,12 +251,6 @@
             </button>
             <button type="button" onclick="openQuizModal()" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-amber-200 shrink-0" title="Đố vui Văn học Đồng Nai">
                 ❓ <span class="hidden md:inline">Đố vui</span>
-            </button>
-            <button type="button" onclick="toggleAmbientMusic()" id="btn-music" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-[11px] font-medium shrink-0" title="Phát / Tắt nhạc Hello Vietnam">
-                🎵
-            </button>
-            <button type="button" onclick="document.getElementById('bgm-file-input').click()" id="btn-music-upload" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-[11px] font-medium text-teal-200 shrink-0" title="Chọn file nhạc Hello Vietnam từ máy (tự lưu lại)">
-                📂
             </button>
             <button type="button" onclick="cycleLightingMode()" id="btn-light-cycle" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-medium shrink-0" title="Đổi ánh sáng: Ngày / Hoàng hôn / Đêm">
                 <span id="light-icon">☀️</span> <span id="light-label" class="hidden lg:inline">Ban ngày</span>
@@ -184,7 +267,7 @@
         </div>
     </div>
 
-    <!-- HỘP THOẠI HDV SIÊU GỌN -->
+    <!-- HỘP THOẠI HDV -->
     <div id="tour-guide-panel" class="hidden fixed top-[58px] left-2.5 right-2.5 sm:top-auto sm:bottom-4 sm:left-4 sm:right-auto sm:w-[370px] z-30 heritage-panel rounded-2xl border-teal-400/50 transition-all duration-200">
         <div id="guide-compact-bar" class="hidden px-3 py-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0 cursor-pointer flex-1" onclick="setGuideCollapsed(false)">
@@ -270,8 +353,8 @@
 
     <!-- MODAL CHI TIẾT HIỆN VẬT / TÁC GIẢ / SA BÀN -->
     <div id="exhibit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-sm">
-        <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-4xl w-full rounded-2xl sm:rounded-3xl shadow-2xl border-2 border-[#b45309]/45 overflow-hidden relative flex flex-col max-h-[90vh]">
-            <div class="h-2 bg-gradient-to-r from-red-800 via-amber-600 to-teal-700 shrink-0"></div>
+        <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-4xl w-full rounded-2xl sm:rounded-3xl shadow-2xl border-2 border-[#b45309]/50 overflow-hidden relative flex flex-col max-h-[90vh]">
+            <div class="h-2 bg-gradient-to-r from-red-800 via-amber-500 to-teal-700 shrink-0"></div>
 
             <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-amber-900/15 flex items-start justify-between gap-3 shrink-0 bg-[#fbf3e1]">
                 <div class="min-w-0">
@@ -345,7 +428,7 @@
         <div class="heritage-panel max-w-3xl w-full rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col max-h-[88vh] border-amber-400/50">
             <div class="px-4 sm:px-5 py-3 border-b border-amber-400/20 flex items-center justify-between">
                 <div>
-                    <h2 class="font-literary font-bold text-sm sm:text-lg text-amber-100">🗺️ Bản Đồ Bảo Tàng &amp; Sổ Tay Di Sản</h2>
+                    <h2 class="font-literary font-bold text-sm sm:text-lg gold-title">🗺️ Bản Đồ Bảo Tàng &amp; Sổ Tay Di Sản</h2>
                     <p class="text-[11px] text-amber-200/75">Bấm vào điểm bất kỳ để dịch chuyển tới xem ngay • Tiến độ: <strong id="map-progress-text" class="text-amber-300">0/15</strong></p>
                 </div>
                 <button type="button" onclick="closeMapModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold">✕</button>
@@ -651,12 +734,12 @@
             { id: 'wall_w4', title: 'Nhà văn Hoàng Văn Bổn', exhibitIdx: 5, waypoints: [[-16.4, -10.5]], face: [-18.55, -10.5], speech: 'Nhà văn Hoàng Văn Bổn (1928–2006) – Giải thưởng Nhà nước về Văn học Nghệ thuật với "Miền đất ven sông".' },
             { id: 'farewell', title: 'Kết thúc hành trình 22 trạm', exhibitIdx: null, waypoints: [[-15.5, -15.5], [-5.6, -15.5], [-5.6, 11.5], [0, 11.5]], face: [0, 14.5], speech: 'Chuyến tham quan 22 trạm đã hoàn thành! Bạn có thể bấm 🗺️ Bản đồ để dịch chuyển tới bất kỳ góc nào, hoặc thử ❓ Đố vui kiến thức Đồng Nai nhé!' }
         ];
-        // === HẾT PHẦN 1/2 - NHẮN "TIẾP" ĐỂ LẤY PHẦN 2/2 ===
+
         // --- BIẾN TOÀN CỤC ---
         let scene, camera, renderer, clock, maxAnisotropy = 4;
         let playerGroup, playerParts = {}, selectedGender = 'male', selectedEntryMode = 'guided';
         let colliders = [], exhibitSpots = [], interactiveMeshes = [], galleryLights = [];
-        let ambientLight, sunLight, hemiLight, skylightMat;
+        let ambientLight, sunLight, hemiLight, skylightMat, ambientDustPoints;
         let currentNearestExhibit = null, isModalOpen = false, museumStarted = false, lightingMode = 'day';
         const visitedExhibits = new Set();
         const saBanAnim = { flags: [], beacons: [], routeMats: [], waterMesh: null, waterBaseLevel: 0.65 };
@@ -681,109 +764,99 @@
         const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
         const joystickInput = { x: 0, y: 0, active: false };
 
-        // --- TRÌNH PHÁT NHẠC "HELLO VIETNAM" (MP3 GỐC + TỰ LƯU + GIAI ĐIỆU DỰ PHÒNG) ---
-        let musicPlaying = false, audioCtx = null, musicTimer = null, savedAudioObjectUrl = null;
+        // --- TRÌNH PHÁT NHẠC DUY NHẤT "HELLO VIETNAM" & THANH ÂM LƯỢNG 0-100% ---
+        let musicPlaying = false;
+        let musicVolume = 75;
+        let musicMuted = false;
 
-        (function loadSavedMusicFromDB() {
-            try {
-                const req = indexedDB.open('MuseumBGM_DB', 1);
-                req.onupgradeneeded = (e) => {
-                    if (!e.target.result.objectStoreNames.contains('tracks')) e.target.result.createObjectStore('tracks');
-                };
-                req.onsuccess = (e) => {
-                    const tx = e.target.result.transaction('tracks', 'readonly');
-                    const getReq = tx.objectStore('tracks').get('hello_vietnam');
-                    getReq.onsuccess = () => {
-                        if (getReq.result) {
-                            savedAudioObjectUrl = URL.createObjectURL(getReq.result);
-                            const audioEl = document.getElementById('bgm-audio');
-                            if (audioEl) audioEl.src = savedAudioObjectUrl;
-                        }
-                    };
-                };
-            } catch (err) {}
-        })();
-
-        function handleMusicFileUpload(event) {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-            if (savedAudioObjectUrl) URL.revokeObjectURL(savedAudioObjectUrl);
-            savedAudioObjectUrl = URL.createObjectURL(file);
+        function updateVolumeUI() {
+            const effectiveVol = musicMuted ? 0 : musicVolume;
+            const slider = document.getElementById('volume-slider');
+            const percentEl = document.getElementById('volume-percent');
+            const muteBtn = document.getElementById('btn-mute');
             const audioEl = document.getElementById('bgm-audio');
-            audioEl.src = savedAudioObjectUrl; audioEl.volume = 0.65;
-            try {
-                const req = indexedDB.open('MuseumBGM_DB', 1);
-                req.onupgradeneeded = (e) => {
-                    if (!e.target.result.objectStoreNames.contains('tracks')) e.target.result.createObjectStore('tracks');
-                };
-                req.onsuccess = (e) => {
-                    e.target.result.transaction('tracks', 'readwrite').objectStore('tracks').put(file, 'hello_vietnam');
-                };
-            } catch (err) {}
-            clearInterval(musicTimer);
-            audioEl.play().then(() => {
-                musicPlaying = true; document.getElementById('btn-music').classList.add('active');
-                showSystemToast('🎵 Đang phát: ' + file.name);
-            }).catch(() => showSystemToast('⚠️ Không thể phát file âm thanh này'));
+
+            if (slider) {
+                slider.value = effectiveVol;
+                slider.style.background = `linear-gradient(to right, #fbbf24 0%, #f59e0b ${effectiveVol}%, rgba(255,255,255,0.18) ${effectiveVol}%, rgba(255,255,255,0.18) 100%)`;
+            }
+            if (percentEl) percentEl.textContent = `${effectiveVol}%`;
+            if (muteBtn) {
+                if (effectiveVol === 0) muteBtn.textContent = '🔇';
+                else if (effectiveVol < 50) muteBtn.textContent = '🔉';
+                else muteBtn.textContent = '🔊';
+            }
+            if (audioEl) audioEl.volume = effectiveVol / 100;
         }
 
-        function playHelloVietnamSynth() {
-            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [130.81, 196, 261.63], [196, 246.94, 293.66]];
-            const melody = [659.25, 587.33, 523.25, 440, 523.25, 493.88, 440, 349.23, 523.25, 587.33, 659.25, 523.25, 587.33, 493.88, 440, 392];
-            let step = 0;
-            const tick = () => {
-                if (!musicPlaying || !audioCtx) return;
-                const now = audioCtx.currentTime;
-                if (step % 4 === 0) {
-                    chords[Math.floor(step / 4) % chords.length].forEach(freq => {
-                        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-                        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.exponentialRampToValueAtTime(0.028, now + 0.25);
-                        gain.gain.exponentialRampToValueAtTime(0.0008, now + 2.6);
-                        osc.connect(gain); gain.connect(audioCtx.destination);
-                        osc.start(now); osc.stop(now + 2.7);
-                    });
-                }
-                const mOsc = audioCtx.createOscillator(), mGain = audioCtx.createGain();
-                mOsc.type = 'triangle'; mOsc.frequency.setValueAtTime(melody[step % melody.length], now);
-                mGain.gain.setValueAtTime(0.001, now);
-                mGain.gain.exponentialRampToValueAtTime(0.045, now + 0.04);
-                mGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.9);
-                mOsc.connect(mGain); mGain.connect(audioCtx.destination);
-                mOsc.start(now); mOsc.stop(now + 0.95);
-                step++;
-            };
-            tick();
-            musicTimer = setInterval(tick, 680);
+        function setMusicVolume(val) {
+            const v = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+            musicVolume = v;
+            musicMuted = (v === 0);
+            updateVolumeUI();
+            try { localStorage.setItem('museum_bgm_vol', String(v)); } catch (e) {}
+        }
+
+        function toggleMuteMusic() {
+            if (musicMuted || musicVolume === 0) {
+                musicMuted = false;
+                if (musicVolume === 0) musicVolume = 50;
+            } else {
+                musicMuted = true;
+            }
+            updateVolumeUI();
+            showSystemToast(musicMuted ? '🔇 Đã tắt tiếng nhạc nền (0%)' : `🔊 Âm lượng nhạc: ${musicVolume}%`);
+            if (document.activeElement) document.activeElement.blur();
         }
 
         function toggleAmbientMusic() {
-            const btn = document.getElementById('btn-music'), audioEl = document.getElementById('bgm-audio');
+            const btn = document.getElementById('btn-music');
+            const widget = document.getElementById('music-widget');
+            const audioEl = document.getElementById('bgm-audio');
+            if (!audioEl) return;
+
             if (musicPlaying) {
-                musicPlaying = false; clearInterval(musicTimer);
-                if (audioEl) audioEl.pause();
+                musicPlaying = false;
+                audioEl.pause();
                 btn.classList.remove('active');
-                showSystemToast('🔇 Đã tắt nhạc nền'); return;
+                widget.classList.remove('music-playing');
+                showSystemToast('⏸ Đã tạm dừng nhạc: Hello Vietnam');
+                if (document.activeElement) document.activeElement.blur();
+                return;
             }
-            musicPlaying = true; btn.classList.add('active');
-            if (audioEl) {
-                audioEl.volume = 0.65;
-                audioEl.play().then(() => showSystemToast('🎵 Đang phát: Hello Vietnam'))
-                    .catch(() => { playHelloVietnamSynth(); showSystemToast('🎵 Đang phát giai điệu Hello Vietnam (bấm 📂 để chọn MP3 gốc)'); });
-            } else { playHelloVietnamSynth(); }
+
+            audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
+            audioEl.play().then(() => {
+                musicPlaying = true;
+                btn.classList.add('active');
+                widget.classList.add('music-playing');
+                showSystemToast(`🎵 Đang phát: Hello Vietnam (${musicMuted ? 0 : musicVolume}%)`);
+            }).catch(() => {
+                musicPlaying = false;
+                btn.classList.remove('active');
+                widget.classList.remove('music-playing');
+                showSystemToast('⚠️ Hãy đặt file "hello-vietnam.mp3" cùng thư mục để phát nhạc!');
+            });
+            if (document.activeElement) document.activeElement.blur();
         }
 
         function showSystemToast(msg) {
             const el = document.getElementById('system-toast');
             document.getElementById('system-toast-text').textContent = msg;
             el.style.opacity = '1'; clearTimeout(el._t);
-            el._t = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+            el._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
         }
 
         window.onload = async function () {
+            try {
+                const savedVol = localStorage.getItem('museum_bgm_vol');
+                if (savedVol !== null) {
+                    const parsed = parseInt(savedVol, 10);
+                    if (!isNaN(parsed)) { musicVolume = Math.max(0, Math.min(100, parsed)); musicMuted = (musicVolume === 0); }
+                }
+            } catch (e) {}
+            updateVolumeUI();
+
             try {
                 await Promise.all([
                     document.fonts.load('700 36px "Merriweather"'), document.fonts.load('400 22px "Merriweather"'),
@@ -1274,7 +1347,7 @@
         }
 
         // ============================================================================
-        // 4. SCENE & TEXTURES SẮC NÉT
+        // 4. SCENE, HẠT BỤI ÁNH SÁNG & TEXTURES SẮC NÉT
         // ============================================================================
         function initScene() {
             const container = document.getElementById('canvas-container');
@@ -1292,20 +1365,41 @@
             clock = new THREE.Clock();
 
             hemiLight = new THREE.HemisphereLight(0xfffcf2, 0x6b2814, 0.72); hemiLight.position.set(0, MUSEUM_CONFIG.wallHeight, 0); scene.add(hemiLight);
-            ambientLight = new THREE.AmbientLight(0xfff7ed, 0.3); scene.add(ambientLight);
-            sunLight = new THREE.DirectionalLight(0xfff5dc, 1.15); sunLight.position.set(11, 24, 14); sunLight.castShadow = true;
+            ambientLight = new THREE.AmbientLight(0xfff7ed, 0.32); scene.add(ambientLight);
+            sunLight = new THREE.DirectionalLight(0xfff5dc, 1.18); sunLight.position.set(11, 24, 14); sunLight.castShadow = true;
             sunLight.shadow.mapSize.width = 2048; sunLight.shadow.mapSize.height = 2048;
             sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 55;
             const d = 23; sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d; sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
             sunLight.shadow.bias = -0.0004; scene.add(sunLight);
 
             [[0, 5.4, 0], [0, 5.5, -12], [-12, 5.5, -8], [12, 5.5, -8], [-12, 5.5, 8], [12, 5.5, 8]].forEach(([lx, ly, lz], idx) => {
-                const pl = new THREE.PointLight(0xffeed4, idx === 0 ? 1.1 : 0.55, 24, 1.4); pl.position.set(lx, ly, lz); scene.add(pl); galleryLights.push(pl);
+                const pl = new THREE.PointLight(0xffeed4, idx === 0 ? 1.15 : 0.6, 24, 1.4); pl.position.set(lx, ly, lz); scene.add(pl); galleryLights.push(pl);
             });
+
+            // Hạt bụi vàng lấp lánh dưới ánh sáng giếng trời
+            const dustCount = 220;
+            const dustGeo = new THREE.BufferGeometry();
+            const dustPos = new Float32Array(dustCount * 3);
+            for (let i = 0; i < dustCount; i++) {
+                dustPos[i * 3] = (Math.random() - 0.5) * 30;
+                dustPos[i * 3 + 1] = 0.6 + Math.random() * 6.4;
+                dustPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+            }
+            dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+            const dustMat = new THREE.PointsMaterial({ color: 0xfde68a, size: 0.08, transparent: true, opacity: 0.55, depthWrite: false });
+            ambientDustPoints = new THREE.Points(dustGeo, dustMat);
+            scene.add(ambientDustPoints);
+
             window.addEventListener('resize', () => {
                 camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
                 renderer.setSize(window.innerWidth, window.innerHeight);
             });
+        }
+
+        function updateAmbientDust(elapsed) {
+            if (!ambientDustPoints) return;
+            ambientDustPoints.rotation.y = elapsed * 0.015;
+            ambientDustPoints.position.y = Math.sin(elapsed * 0.6) * 0.14;
         }
 
         function createTerracottaFloorTexture() {
@@ -1319,6 +1413,21 @@
             ctx.strokeStyle = 'rgba(54,20,4,0.5)'; ctx.lineWidth = 4;
             for (let i = 0; i <= 512; i += 128) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke(); }
             const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); t.anisotropy = maxAnisotropy; return t;
+        }
+        function createCarpetPatternTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512; const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 512, 0);
+            g.addColorStop(0, '#691414'); g.addColorStop(0.5, '#8a1c1c'); g.addColorStop(1, '#691414');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 8;
+            ctx.strokeRect(20, 0, 472, 512);
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.32)'; ctx.lineWidth = 3;
+            ctx.strokeRect(38, 0, 436, 512);
+            ctx.beginPath();
+            ctx.arc(256, 256, 78, 0, Math.PI * 2);
+            ctx.stroke();
+            drawStar(ctx, 256, 256, 8, 52, 22, 'rgba(251, 191, 36, 0.25)', 'rgba(251, 191, 36, 0.45)');
+            const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 10); t.anisotropy = maxAnisotropy; return t;
         }
         function createWoodTexture() {
             const c = document.createElement('canvas'); c.width = 512; c.height = 512; const ctx = c.getContext('2d');
@@ -1468,15 +1577,15 @@
         }
 
         // ============================================================================
-        // 5. KIẾN TRÚC BẢO TÀNG, SA BÀN CHIẾN KHU Đ & TRANG TRÍ
+        // 5. KIẾN TRÚC BẢO TÀNG, SA BÀN CHIẾN KHU Đ & TRANG TRÍ NỔI BẬT
         // ============================================================================
         function buildDongNaiMuseumArchitecture() {
             const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, H = MUSEUM_CONFIG.wallHeight;
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: createTerracottaFloorTexture(), roughness: 0.28, metalness: 0.06 }));
             floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-            const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3.4, D - 4), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.85 }));
+            const carpet = new THREE.Mesh(new THREE.PlaneGeometry(3.4, D - 4), new THREE.MeshStandardMaterial({ map: createCarpetPatternTexture(), roughness: 0.82 }));
             carpet.rotation.x = -Math.PI / 2; carpet.position.y = 0.008; carpet.receiveShadow = true; scene.add(carpet);
-            const carpetRim = new THREE.Mesh(new THREE.PlaneGeometry(3.68, D - 3.8), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4, metalness: 0.35 }));
+            const carpetRim = new THREE.Mesh(new THREE.PlaneGeometry(3.72, D - 3.7), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.45 }));
             carpetRim.rotation.x = -Math.PI / 2; carpetRim.position.y = 0.004; scene.add(carpetRim);
 
             const wallMat = new THREE.MeshStandardMaterial({ color: 0xfbf3e4, roughness: 0.68 }), woodMat = new THREE.MeshStandardMaterial({ color: 0x421c0c, roughness: 0.48 });
@@ -1527,7 +1636,7 @@
             const chand = new THREE.Group(); chand.position.set(0, H - 0.2, 0);
             const chChain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), goldTrimMat); chChain.position.y = -0.8; chand.add(chChain);
             const chRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.055, 10, 32), goldTrimMat); chRing.rotation.x = Math.PI / 2; chRing.position.y = -1.6; chand.add(chRing);
-            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9 });
+            const lampMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.95 });
             for (let a = 0; a < 8; a++) {
                 const ang = (a / 8) * Math.PI * 2, orb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), lampMat);
                 orb.position.set(Math.cos(ang) * 1.35, -1.62, Math.sin(ang) * 1.35); chand.add(orb);
@@ -1668,7 +1777,8 @@
 
         function buildDongNaiExhibitsAndDecor() {
             const woodFrameMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.45 }), goldFrameMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.25 });
-            const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9, roughness: 0.25 });
+            const lanternMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.95, roughness: 0.25 });
+            const tasselMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 });
             const glassCaseMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.15, depthWrite: false });
             const velvetMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.9 });
 
@@ -1679,6 +1789,9 @@
 
             const centerGroup = new THREE.Group(); centerGroup.position.set(0, 0, -12.5);
             const basePlatform = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.9, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })); basePlatform.position.y = 0.16; basePlatform.receiveShadow = true; centerGroup.add(basePlatform);
+            const goldRingPlatform = new THREE.Mesh(new THREE.RingGeometry(2.85, 3.05, 32), new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.45 }));
+            goldRingPlatform.rotation.x = -Math.PI / 2; goldRingPlatform.position.y = 0.015; centerGroup.add(goldRingPlatform);
+
             const steleMesh = new THREE.Mesh(new THREE.BoxGeometry(2.0, 3.1, 0.34), new THREE.MeshStandardMaterial({ map: createSteleTexture(), roughness: 0.4 }));
             steleMesh.position.set(0, 1.87, -0.5); steleMesh.castShadow = true; steleMesh.userData.exhibitIndex = 0; centerGroup.add(steleMesh); interactiveMeshes.push(steleMesh);
             const steleRoof = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.7, 4), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.25 })); steleRoof.rotation.y = Math.PI / 4; steleRoof.position.set(0, 3.72, -0.5); centerGroup.add(steleRoof);
@@ -1770,9 +1883,13 @@
                 scene.add(bg); colliders.push({ minX: bx - 1.55, maxX: bx + 1.55, minZ: bz - 0.48, maxZ: bz + 0.48 });
             });
 
+            // Đèn lồng có mũ vàng & tua rua đỏ sang trọng
             [[-7.0, -6.2], [7.0, -6.2], [-7.0, 6.2], [7.0, 6.2], [-14.0, -14.0], [14.0, -14.0], [-14.0, 14.0], [14.0, 14.0]].forEach(([lx, lz]) => {
                 const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 8), woodFrameMat); cord.position.set(lx, MUSEUM_CONFIG.wallHeight - 0.75, lz); scene.add(cord);
+                const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.08, 16), goldFrameMat); capTop.position.set(lx, MUSEUM_CONFIG.wallHeight - 1.24, lz); scene.add(capTop);
                 const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), lanternMat); body.scale.set(1, 1.25, 1); body.position.set(lx, MUSEUM_CONFIG.wallHeight - 1.62, lz); scene.add(body);
+                const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.08, 16), goldFrameMat); capBot.position.set(lx, MUSEUM_CONFIG.wallHeight - 2.0, lz); scene.add(capBot);
+                const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.36, 10), tasselMat); tassel.position.set(lx, MUSEUM_CONFIG.wallHeight - 2.22, lz); scene.add(tassel);
             });
 
             const potMat = new THREE.MeshStandardMaterial({ map: createBienHoaCeramicTexture(), roughness: 0.3 }), leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 }), trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
@@ -2170,16 +2287,19 @@
             const icon = document.getElementById('light-icon'), label = document.getElementById('light-label');
             if (lightingMode === 'day') {
                 icon.textContent = '☀️'; label.textContent = 'Ban ngày'; scene.background = new THREE.Color(0xf6ebd8); scene.fog.color = new THREE.Color(0xf6ebd8);
-                hemiLight.intensity = 0.72; ambientLight.intensity = 0.3; sunLight.color = new THREE.Color(0xfff5dc); sunLight.intensity = 1.15; skylightMat.emissiveIntensity = 0.25;
-                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.1 : 0.55);
+                hemiLight.intensity = 0.72; ambientLight.intensity = 0.32; sunLight.color = new THREE.Color(0xfff5dc); sunLight.intensity = 1.18; skylightMat.emissiveIntensity = 0.25;
+                if (ambientDustPoints) ambientDustPoints.material.opacity = 0.55;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.15 : 0.6);
             } else if (lightingMode === 'sunset') {
                 icon.textContent = '🌅'; label.textContent = 'Hoàng hôn'; scene.background = new THREE.Color(0xfdba74); scene.fog.color = new THREE.Color(0xfed7aa);
-                hemiLight.intensity = 0.55; ambientLight.intensity = 0.26; sunLight.color = new THREE.Color(0xf97316); sunLight.intensity = 1.15; skylightMat.emissiveIntensity = 0.42;
-                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.3 : 0.85);
+                hemiLight.intensity = 0.55; ambientLight.intensity = 0.28; sunLight.color = new THREE.Color(0xf97316); sunLight.intensity = 1.22; skylightMat.emissiveIntensity = 0.45;
+                if (ambientDustPoints) ambientDustPoints.material.opacity = 0.72;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.35 : 0.9);
             } else {
                 icon.textContent = '🏮'; label.textContent = 'Đêm đèn lồng'; scene.background = new THREE.Color(0x140b07); scene.fog.color = new THREE.Color(0x140b07);
-                hemiLight.intensity = 0.34; ambientLight.intensity = 0.22; sunLight.color = new THREE.Color(0xfde68a); sunLight.intensity = 0.25; skylightMat.emissiveIntensity = 0.14;
-                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 1.95 : 1.45);
+                hemiLight.intensity = 0.36; ambientLight.intensity = 0.24; sunLight.color = new THREE.Color(0xfde68a); sunLight.intensity = 0.25; skylightMat.emissiveIntensity = 0.16;
+                if (ambientDustPoints) ambientDustPoints.material.opacity = 0.4;
+                galleryLights.forEach((l, i) => l.intensity = i === 0 ? 2.1 : 1.55);
             }
             showSystemToast(`Chế độ ánh sáng: ${label.textContent}`); if (document.activeElement) document.activeElement.blur();
         }
@@ -2203,7 +2323,7 @@
             requestAnimationFrame(animate);
             const dt = Math.min(clock.getDelta(), 0.1), elapsed = clock.elapsedTime;
             updateTourGuide(dt, elapsed); updatePlayerMovement(dt); updateCharacterAnimation(dt);
-            updateCamera(dt); updateZoneAndProximity(); updateChienKhuDSaBan(elapsed);
+            updateCamera(dt); updateZoneAndProximity(); updateChienKhuDSaBan(elapsed); updateAmbientDust(elapsed);
             renderer.render(scene, camera);
         }
     </script>
