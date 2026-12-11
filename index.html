@@ -46,9 +46,7 @@
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
-        .ornate-corner {
-            position: relative;
-        }
+        .ornate-corner { position: relative; }
         .ornate-corner::before, .ornate-corner::after {
             content: '❖';
             position: absolute;
@@ -76,7 +74,6 @@
             box-shadow: 0 0 20px rgba(45, 212, 191, 0.34);
         }
 
-        /* Thanh chỉnh âm lượng 0 - 100% */
         input[type="range"].heritage-slider {
             -webkit-appearance: none;
             appearance: none;
@@ -97,9 +94,7 @@
             box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
             transition: transform 0.15s ease;
         }
-        input[type="range"].heritage-slider::-webkit-slider-thumb:hover {
-            transform: scale(1.18);
-        }
+        input[type="range"].heritage-slider::-webkit-slider-thumb:hover { transform: scale(1.18); }
         input[type="range"].heritage-slider::-moz-range-thumb {
             width: 14px;
             height: 14px;
@@ -109,7 +104,6 @@
             box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
         }
 
-        /* Sóng nhạc nhảy khi đang phát */
         .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
         .eq-bar { width: 2.5px; height: 4px; background: #fde047; border-radius: 2px; transition: height 0.2s; }
         .music-playing .eq-bar:nth-child(1) { animation: eqBounce 0.75s infinite ease-in-out; }
@@ -144,8 +138,9 @@
     <!-- 3D Viewport -->
     <div id="canvas-container"></div>
 
-    <!-- Nhạc nền duy nhất: Hello Vietnam (đặt file hello-vietnam.mp3 cùng thư mục với file HTML này) -->
+    <!-- Nhạc nền Hello Vietnam (tự tìm hello-vietnam.mp3 cùng thư mục hoặc file đã lưu trong trình duyệt) -->
     <audio id="bgm-audio" src="hello-vietnam.mp3" loop preload="auto"></audio>
+    <input type="file" id="bgm-file-input" accept="audio/*" class="hidden" onchange="handleLocalMusicSelected(event)" />
 
     <!-- Màn hình chờ -->
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#140c08] transition-opacity duration-500">
@@ -237,6 +232,7 @@
                     </span>
                     <span class="hidden xl:inline text-amber-100">Hello Vietnam</span>
                 </button>
+                <button type="button" onclick="triggerMusicFilePicker()" id="btn-pick-music" class="hidden px-1.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 text-[10px] font-semibold border border-amber-300/40" title="Chọn file Hello Vietnam.mp3 (chỉ cần chọn 1 lần, trình duyệt sẽ tự nhớ)">📂 Chọn MP3</button>
                 <div class="h-4 w-px bg-amber-400/25"></div>
                 <button type="button" onclick="toggleMuteMusic()" id="btn-mute" class="px-1 py-0.5 rounded text-xs hover:bg-white/10 transition" title="Bật / Tắt tiếng">🔊</button>
                 <input type="range" id="volume-slider" min="0" max="100" value="75" oninput="setMusicVolume(this.value)" class="heritage-slider w-14 sm:w-20" title="Điều chỉnh âm lượng (0% - 100%)">
@@ -341,7 +337,7 @@
             <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">E</span>
             <div>
                 <p id="toast-title" class="font-literary text-xs font-bold text-amber-100">Tên tác phẩm</p>
-                <p id="toast-desc" class="text-[10px] text-amber-200/85">Nhấn E hoặc chạm để xem toàn văn</p>
+                <p id="toast-desc" class="text-[10px] text-amber-200/85">Nhấn E hoặc chạm để xem chi tiết</p>
             </div>
         </div>
     </div>
@@ -406,9 +402,9 @@
                 </div>
 
                 <div class="bg-[#f5ebd6] border-2 border-[#b45309]/30 rounded-xl p-4 sm:p-5 shadow-inner">
-                    <div class="flex items-center justify-between border-b border-amber-900/15 pb-2 mb-3">
-                        <h3 id="modal-work-heading" class="font-literary font-bold text-sm sm:text-base text-[#7c2d12]">Toàn văn tác phẩm tiêu biểu</h3>
-                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-800/10 text-amber-900">Nguyên bản</span>
+                    <div class="flex items-center justify-between gap-2 border-b border-amber-900/15 pb-2 mb-3">
+                        <h3 id="modal-work-heading" class="font-literary font-bold text-sm sm:text-base text-[#7c2d12]">Tư liệu tác phẩm tiêu biểu</h3>
+                        <span id="modal-source-type" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-800/10 text-amber-900 shrink-0">Tư liệu xác thực</span>
                     </div>
                     <div id="modal-fulltext" class="font-literary text-xs sm:text-[15px] text-[#23120b] leading-loose whitespace-pre-line"></div>
                 </div>
@@ -474,17 +470,105 @@
         };
 
         const SA_BAN_LOCATIONS = [
-            { id: 'tw_cuc', name: 'Căn cứ Trung ương Cục miền Nam (1961 – 1962)', shortName: 'Trung ương Cục miền Nam', category: 'Di tích Quốc gia đặc biệt', x: -3, z: -24, hasFlag: true, hasHuts: true, description: 'Từ tháng 10/1961 đến cuối năm 1962, Trung ương Cục miền Nam đứng chân tại vùng rừng Mã Đà – Phú Lý (huyện Vĩnh Cửu, tỉnh Đồng Nai), đưa ra nhiều quyết định quan trọng trong giai đoạn đầu chống "Chiến tranh đặc biệt".', geo: 'Khu vực rừng sâu phía Bắc sa bàn, đầu nguồn các nhánh suối đổ về Hồ Trị An.' },
-            { id: 'khu_uy', name: 'Căn cứ Khu ủy miền Đông Nam Bộ', shortName: 'Khu ủy miền Đông', category: 'Di tích Lịch sử Quốc gia', x: -16, z: -8, hasFlag: true, hasHuts: true, description: 'Cơ quan đầu não lãnh đạo phong trào cách mạng toàn miền Đông Nam Bộ qua hai cuộc kháng chiến, với hệ thống lán trại, hội trường nửa chìm nửa nổi ngụy trang dưới tán rừng.', geo: 'Vùng đồi trung tâm phía Tây sa bàn, nối trực tiếp tuyến đường giao liên huyết mạch.' },
-            { id: 'ban_an_ninh', name: 'Căn cứ Ban An ninh miền Đông', shortName: 'Ban An ninh miền Đông', category: 'Di tích Lịch sử', x: 21, z: -10, hasFlag: true, hasHuts: true, description: 'Nơi đóng quân và hoạt động của lực lượng An ninh miền Đông Nam Bộ, bảo vệ tuyệt đối an toàn cho các cơ quan đầu não Khu ủy, Trung ương Cục.', geo: 'Phía Đông Bắc lòng hồ Trị An, tựa lưng vào dãy đồi cao rừng Mã Đà.' },
-            { id: 'dia_dao_suoi_linh', name: 'Địa đạo Suối Linh', shortName: 'Địa đạo Suối Linh', category: 'Di tích Kiến trúc Quân sự', x: -6, z: 1, hasFlag: false, hasHuts: true, description: 'Hệ thống địa đạo dài hàng kilômét đào sâu trong lòng đất đỏ bazan bên dòng Suối Linh gồm hầm chỉ huy, hầm cứu thương, kho lương thực và lỗ thông hơi ngụy trang tinh vi.', geo: 'Sát bờ Bắc Hồ Trị An, dọc theo thung lũng Suối Linh.' },
-            { id: 'rung_ma_da', name: 'Rừng Mã Đà – Khu Dự trữ Sinh quyển Đồng Nai', shortName: 'Rừng Mã Đà', category: 'Địa danh Lịch sử & Sinh thái', x: 13, z: -21, hasFlag: false, hasHuts: false, description: 'Cánh rừng nguyên sinh bạt ngàn cây gỗ quý sao, dầu, bằng lăng... từng là "bức tường thành xanh" che chở cho bộ đội Chiến khu Đ.', geo: 'Trải rộng khắp vùng đồi núi phía Bắc và Đông Bắc sa bàn.' },
-            { id: 'ho_tri_an', name: 'Hồ Trị An', shortName: 'Hồ Trị An', category: 'Thủy văn & Địa lý', x: 4, z: 16, hasFlag: false, hasHuts: false, description: 'Công trình thủy điện Trị An khởi công năm 1984 trên sông Đồng Nai tạo nên lòng hồ rộng hơn 323 km² với hàng chục đảo lớn nhỏ.', geo: 'Vị trí trung tâm phía Nam sa bàn, đón nước sông Đồng Nai và các dòng suối.' },
-            { id: 'lac_an', name: 'Vùng căn cứ Lạc An', shortName: 'Lạc An', category: 'Địa danh Lịch sử', x: -11, z: 14, hasFlag: true, hasHuts: true, description: 'Xã Lạc An là bàn đạp quan trọng nối Chiến khu Đ với đồng bằng, nơi nhân dân một lòng nuôi giấu cán bộ và tiếp tế lương thực.', geo: 'Bờ Tây Nam Hồ Trị An, sát khúc quanh hợp lưu sông Đồng Nai.' },
-            { id: 'hieu_liem', name: 'Bến đò & Cầu Hiếu Liêm', shortName: 'Hiếu Liêm', category: 'Đầu mối Giao liên', x: -29, z: 22, hasFlag: false, hasHuts: true, description: 'Cửa ngõ giao thông chiến lược nơi tuyến đường giao liên Chiến khu Đ vượt sông Bé và sông Đồng Nai sang Tây Nam Bộ.', geo: 'Góc Tây Nam sa bàn, tại ngã ba sông Bé đổ vào sông Đồng Nai.' },
-            { id: 'vinh_cuu', name: 'Vùng đất Vĩnh Cửu', shortName: 'Vĩnh Cửu', category: 'Địa danh Hành chính', x: 35, z: 18, hasFlag: false, hasHuts: false, description: 'Huyện Vĩnh Cửu (Đồng Nai) ôm trọn phần lớn không gian Chiến khu Đ lịch sử và khu bảo tồn thiên nhiên ngày nay.', geo: 'Khu vực phía Đông Nam sa bàn, bên tả ngạn sông Đồng Nai.' },
-            { id: 'song_dong_nai', name: 'Sông Đồng Nai', shortName: 'Sông Đồng Nai', category: 'Thủy văn', x: 31, z: 4, hasFlag: false, hasHuts: false, description: 'Con sông nội địa dài nhất Việt Nam chảy qua vùng Chiến khu Đ, tạo địa thế hiểm trở và tuyến vận tải thủy bí mật.', geo: 'Chảy uốn lượn từ phía Đông vào Hồ Trị An và xuôi về Tây Nam.' },
-            { id: 'song_be', name: 'Sông Bé', shortName: 'Sông Bé', category: 'Thủy văn', x: -36, z: 30, hasFlag: false, hasHuts: false, description: 'Phụ lưu lớn của sông Đồng Nai tạo ranh giới tự nhiên phía Tây Chiến khu Đ với nhiều bến vượt giao liên bí mật.', geo: 'Góc Tây Nam sa bàn, hợp lưu với sông Đồng Nai tại Hiếu Liêm.' }
+            {
+                id: 'tw_cuc',
+                name: 'Căn cứ Trung ương Cục miền Nam (1961 – 1962)',
+                shortName: 'Trung ương Cục miền Nam',
+                category: 'Di tích Quốc gia đặc biệt',
+                x: -3, z: -24, hasFlag: true, hasHuts: true,
+                description: 'Từ tháng 10/1961 đến cuối năm 1962, Trung ương Cục miền Nam đứng chân tại vùng rừng Mã Đà – Phú Lý (trước đây thuộc huyện Vĩnh Cửu; từ 1/7/2025 thuộc địa bàn xã Trị An / Phú Lý, tỉnh Đồng Nai), đề ra nhiều quyết sách quan trọng trong giai đoạn đầu kháng chiến chống Mỹ.',
+                geo: 'Khu vực rừng sâu phía Bắc sa bàn (Mã Đà – Phú Lý), đầu nguồn các nhánh suối đổ về Hồ Trị An.'
+            },
+            {
+                id: 'khu_uy',
+                name: 'Căn cứ Khu ủy miền Đông Nam Bộ (1962 – 1967)',
+                shortName: 'Khu ủy miền Đông',
+                category: 'Di tích Quốc gia đặc biệt',
+                x: -16, z: -8, hasFlag: true, hasHuts: true,
+                description: 'Được thành lập tháng 2/1961 trong kháng chiến chống Mỹ (thời chống Pháp trước đó là Khu 7 / Phân liên khu miền Đông). Từ năm 1962 đến 1967, Khu ủy miền Đông Nam Bộ đứng chân tại rừng Mã Đà, lãnh đạo phong trào cách mạng toàn miền Đông Nam Bộ với hệ thống lán trại, hội trường nửa chìm nửa nổi dưới tán rừng.',
+                geo: 'Khu vực trung tâm rừng Mã Đà trên sa bàn, kết nối trực tiếp tuyến đường giao liên Chiến khu Đ.'
+            },
+            {
+                id: 'ban_an_ninh',
+                name: 'Căn cứ Ban An ninh miền Đông',
+                shortName: 'Ban An ninh miền Đông',
+                category: 'Di tích Lịch sử',
+                x: 21, z: -10, hasFlag: true, hasHuts: true,
+                description: 'Nơi đóng quân và hoạt động của lực lượng An ninh miền Đông Nam Bộ trong kháng chiến chống Mỹ, thực hiện nhiệm vụ trinh sát, bảo vệ tuyệt đối an toàn cho các cơ quan đầu não Khu ủy và Trung ương Cục miền Nam tại Chiến khu Đ.',
+                geo: 'Thuộc vùng rừng Mã Đà (xã Trị An, tỉnh Đồng Nai), trên sa bàn được bố trí ở phía Đông Bắc lòng hồ.'
+            },
+            {
+                id: 'dia_dao_suoi_linh',
+                name: 'Địa đạo Suối Linh',
+                shortName: 'Địa đạo Suối Linh',
+                category: 'Di tích Kiến trúc Quân sự',
+                x: -6, z: 1, hasFlag: false, hasHuts: true,
+                description: 'Hệ thống địa đạo dài hơn 600 m (theo hồ sơ di tích đã khảo sát) đào sâu trong lòng đất đỏ bazan bên dòng Suối Linh, gồm hầm chỉ huy, hầm cứu thương, kho lương thực và lỗ thông hơi ngụy trang dưới tán rừng.',
+                geo: 'Dọc theo thung lũng Suối Linh, phía Bắc Hồ Trị An (khu vực xã Trị An, tỉnh Đồng Nai).'
+            },
+            {
+                id: 'rung_ma_da',
+                name: 'Rừng Mã Đà – Khu Dự trữ Sinh quyển Đồng Nai',
+                shortName: 'Rừng Mã Đà',
+                category: 'Địa danh Lịch sử & Sinh thái',
+                x: 13, z: -21, hasFlag: false, hasHuts: false,
+                description: 'Cánh rừng nguyên sinh – thứ sinh nhiệt đới rộng lớn với nhiều cây họ Dầu, sao, bằng lăng..., từng là lá chắn xanh che chở cho lực lượng vũ trang Chiến khu Đ trong hai cuộc kháng chiến.',
+                geo: 'Trải rộng khắp vùng rừng núi phía Bắc và Đông Bắc sa bàn (xã Trị An và xã Phú Lý, tỉnh Đồng Nai).'
+            },
+            {
+                id: 'ho_tri_an',
+                name: 'Hồ Trị An',
+                shortName: 'Hồ Trị An',
+                category: 'Thủy văn & Địa lý',
+                x: 4, z: 16, hasFlag: false, hasHuts: false,
+                description: 'Hồ chứa của công trình thủy điện Trị An khởi công năm 1984 trên sông Đồng Nai, có diện tích mặt hồ khoảng 323 km² với nhiều đảo lớn nhỏ.',
+                geo: 'Vị trí trung tâm phía Nam sa bàn, đón nguồn nước sông Đồng Nai và các dòng suối vùng Mã Đà.'
+            },
+            {
+                id: 'lac_an',
+                name: 'Vùng căn cứ Lạc An (Hội nghị thành lập Chiến khu Đ, 2/1946)',
+                shortName: 'Lạc An',
+                category: 'Địa danh Lịch sử',
+                x: -11, z: 14, hasFlag: true, hasHuts: true,
+                description: 'Tháng 2/1946, tại vùng rừng Lạc An đã diễn ra Hội nghị thống nhất lực lượng lập nên Chiến khu Đ. Về địa lý thực tế, xã Lạc An trước đây thuộc quận Tân Uyên (tỉnh Biên Hòa), sau thuộc huyện Bắc Tân Uyên (Bình Dương), nay thuộc TP.HCM, nằm bên hữu ngạn sông Đồng Nai ở phía Tây Chiến khu Đ.',
+                geo: 'Trên sa bàn đặt biểu tượng ở bờ Tây Nam sông Đồng Nai; thực tế nằm bên hữu ngạn sông Đồng Nai (phía Tây vùng Mã Đà – Trị An).'
+            },
+            {
+                id: 'hieu_liem',
+                name: 'Bến đò & Cầu Hiếu Liêm',
+                shortName: 'Hiếu Liêm',
+                category: 'Đầu mối Giao liên',
+                x: -29, z: 22, hasFlag: false, hasHuts: true,
+                description: 'Cửa ngõ giao thông chiến lược nơi tuyến đường giao liên Chiến khu Đ vượt sông Bé – sông Đồng Nai để kết nối với vùng Bắc Tân Uyên, Bình Dương, Bình Phước và các tỉnh miền Đông Nam Bộ.',
+                geo: 'Góc Tây Nam sa bàn, tại khu vực ngã ba sông Bé hợp lưu với sông Đồng Nai.'
+            },
+            {
+                id: 'vinh_cuu',
+                name: 'Vùng đất Vĩnh Cửu (nay là các xã/phường mới thuộc Đồng Nai)',
+                shortName: 'Vĩnh Cửu',
+                category: 'Địa danh Hành chính',
+                x: 35, z: 18, hasFlag: false, hasHuts: false,
+                description: 'Địa bàn huyện Vĩnh Cửu trước đây ôm trọn phần lớn không gian Chiến khu Đ lịch sử (nay từ 1/7/2025 đã sắp xếp thành các đơn vị hành chính cấp xã/phường mới của tỉnh Đồng Nai như xã Trị An, xã Phú Lý, xã Tân An, phường Tân Triều...).',
+                geo: 'Khu vực phía Đông và Nam sa bàn, dọc theo lưu vực sông Đồng Nai và Hồ Trị An.'
+            },
+            {
+                id: 'song_dong_nai',
+                name: 'Sông Đồng Nai',
+                shortName: 'Sông Đồng Nai',
+                category: 'Thủy văn',
+                x: 31, z: 4, hasFlag: false, hasHuts: false,
+                description: 'Con sông nội địa dài nhất Việt Nam (586 km) chảy qua địa bàn Đồng Nai, vừa tạo địa thế hiểm trở che chở Chiến khu Đ, vừa là mạch nguồn phù sa của văn hóa Trấn Biên – Biên Hòa.',
+                geo: 'Chảy uốn lượn từ phía Đông vào Hồ Trị An và xuôi về phía Tây Nam.'
+            },
+            {
+                id: 'song_be',
+                name: 'Sông Bé',
+                shortName: 'Sông Bé',
+                category: 'Thủy văn',
+                x: -36, z: 30, hasFlag: false, hasHuts: false,
+                description: 'Phụ lưu lớn của sông Đồng Nai chảy từ vùng Bình Phước – Bình Dương cũ xuống hợp lưu tại Hiếu Liêm, tạo ranh giới tự nhiên phía Tây của vùng Chiến khu Đ.',
+                geo: 'Góc Tây Nam sa bàn, hợp lưu với sông Đồng Nai tại khu vực Hiếu Liêm.'
+            }
         ];
 
         const LITERARY_EXHIBITS = [
@@ -493,13 +577,14 @@
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/c2/V%C4%83n_Mi%E1%BA%BFu_Tr%E1%BA%A5n_Bi%C3%AAn_%C4%90%E1%BB%93ng_Nai%2C_ng%C3%A0y_27_th%C3%A1ng_9_n%C4%83m_2019_%2810%29.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/85/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_V%C4%83n_mi%E1%BA%BFu_Tr%E1%BA%A5n_Bi%C3%AAn.jpg',
                 badge: 'Di sản Văn hiến Trấn Biên (1715)',
-                title: 'Văn Miếu Trấn Biên & Chiếu Lập Văn Miếu',
-                author: 'Chúa Nguyễn Phúc Chu & Lễ Thành Hầu Nguyễn Hữu Cảnh',
-                caption: 'Ảnh chụp Văn Miếu Trấn Biên (Biên Hòa, Đồng Nai)',
-                wallPreview: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.”',
-                bio: '• Địa điểm: Phường Bửu Long, thành phố Biên Hòa, tỉnh Đồng Nai.\n• Năm khởi dựng: Mùa thu năm Ất Mùi (1715) dưới thời chúa Nguyễn Phúc Chu, theo đề xuất của Trấn thủ Nguyễn Phan Long và Ký lục Phạm Khánh Đức.\n• Ý nghĩa lịch sử: Là Văn Miếu đầu tiên được xây dựng ở vùng đất phương Nam, tôn vinh Đức Khổng Tử, các bậc tiên hiền Nho giáo và danh nhân văn hóa Việt Nam.',
-                workHeading: 'Văn bia & Lời huấn thị tại Văn Miếu Trấn Biên',
-                fullText: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.\nVì vậy các bậc thánh đế minh vương đời xưa, không ai không lấy việc bồi dưỡng nhân tài, kén chọn kẻ sĩ, vun trồng nguyên khí làm việc đầu tiên.”\n\n— Khắc trên Bia đá Nhà bia truyền thống Văn Miếu Trấn Biên\n\n“Trấn Biên địa linh nhân kiệt,\nSông Đồng Nai muôn thuở chảy nguồn văn.\nMái ngói men xanh lưu danh hiền triết,\nRạng rỡ trời Nam nghĩa khí anh hào.”'
+                title: 'Văn Miếu Trấn Biên & Bia Truyền Thống',
+                author: 'Chúa Nguyễn Phúc Chu sai Trấn thủ Nguyễn Phan Long & Ký lục Phạm Khánh Đức dựng (1715)',
+                caption: 'Ảnh chụp Văn Miếu Trấn Biên (phường Trấn Biên, tỉnh Đồng Nai)',
+                wallPreview: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.”\n(Văn bia Thân Nhân Trung, 1484 – khắc tại Nhà bia Văn Miếu Trấn Biên)',
+                bio: '• Địa điểm: Thôn Tân Lại, tổng Phước Dinh, huyện Phước Chánh (nay thuộc khu phố Bửu Long, phường Trấn Biên, tỉnh Đồng Nai).\n• Năm khởi dựng: Năm Ất Mùi (1715) dưới thời chúa Nguyễn Phúc Chu (17 năm sau khi Chưởng cơ Nguyễn Hữu Cảnh vào lập dinh Trấn Biên năm 1698; Nguyễn Hữu Cảnh mất năm 1700). Chúa sai Trấn thủ Nguyễn Phan Long và Ký lục Phạm Khánh Đức trực tiếp trông coi xây dựng.\n• Giá trị lịch sử: Là Văn Miếu đầu tiên ở xứ Đàng Trong (trước cả Văn Miếu Vĩnh Long, Gia Định và Huế). Bị thực dân Pháp phá hủy năm 1861, được khởi công phục dựng từ 1998 – 2002 và xếp hạng Di tích lịch sử cấp quốc gia năm 2016.',
+                workHeading: 'Văn bia tại Nhà bia Văn Miếu Trấn Biên (trích nguyên văn Thân Nhân Trung, 1484)',
+                workSourceType: 'Nguyên văn trích dẫn bia đá',
+                fullText: '“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.\nVì vậy các bậc thánh đế minh vương đời xưa, không ai không lấy việc bồi dưỡng nhân tài, kén chọn kẻ sĩ, vun trồng nguyên khí làm việc đầu tiên.”\n\n— Trích “Bài ký đề danh Tiến sĩ khoa Nhâm Tuất niên hiệu Đại Bảo thứ ba (1442)” do Thân Nhân Trung soạn năm 1484 tại Văn Miếu Thăng Long; câu danh ngôn này được khắc trang trọng trên bia đá tại Văn Miếu Trấn Biên (Đồng Nai).'
             },
             {
                 id: 2, mapPos: [-11.5, -16.0], lookAngle: 0,
@@ -508,13 +593,14 @@
                 artifactUrl: 'https://upload.wikimedia.org/wikipedia/vi/d/d7/Gia_%C4%90%E1%BB%8Bnh_th%C3%A0nh_th%C3%B4ng_ch%C3%AD%2C_L%C3%BD_Vi%E1%BB%87t_D%C5%A9ng%2C_2004.jpg',
                 artifactCaption: 'Tác phẩm “Gia Định Thành Thông Chí” của Trịnh Hoài Đức',
                 badge: 'Gia Định Tam Gia (1765 – 1825)',
-                title: 'Gia Định Thành Thông Chí & Cấn Trai Thi Tập',
+                title: 'Gia Định Thành Thông Chí & Thơ Vịnh Tân Triều',
                 author: 'Danh nhân văn hóa Trịnh Hoài Đức (1765 – 1825)',
                 caption: 'Tượng Danh nhân Trịnh Hoài Đức tại Văn Miếu Trấn Biên',
-                wallPreview: '“Trấn Biên đất rộng, núi cao sông sâu,\nCù lao Phố thuyền buôn tấp nập,\nPhong tục thuần hậu, văn phong rạng rỡ.”',
-                bio: '• Tên tự: Chỉ Sơn, hiệu: Cấn Trai (1765 – 1825), sinh trưởng và lập nghiệp tại Trấn Biên (Biên Hòa, Đồng Nai).\n• Sự nghiệp: Học trò xuất sắc của thầy Võ Trường Toản, đứng đầu nhóm “Gia Định Tam Gia” (cùng Lê Quang Định, Ngô Nhân Tịnh). Từng giữ chức Thượng thư, Hiệp biện Đại học sĩ triều Nguyễn.\n• Đóng góp: Tác giả bộ địa chí lịch sử đồ sộ “Gia Định thành thông chí” (6 quyển) và “Cấn Trai thi tập”.',
-                workHeading: 'Toàn văn bài thơ “Tức sự ở Trấn Biên” (Trịnh Hoài Đức)',
-                fullText: 'Phiên âm:\n“Giang thành thu sắc mãn sương lâm,\nCổ miếu tùng phong hưởng vạn cầm.\nPhố thị thuyền quyên thông hải quốc,\nThôn điền tàm tang ấm gia âm.\nNhân văn tự cổ tôn Trấn quận,\nĐịa mạch chung linh tụ Phước giang.\nBạch phát thư sinh hoài cựu sự,\nĐăng cao nhất vọng hải thiên trường.”\n\nDịch thơ:\n“Sắc thu thành cũ phủ rừng sương,\nGió thông miếu cổ vẳng cung đàn.\nChợ phố thuyền buôn thông biển lớn,\nRuộng dâu thôn xóm rợp bóng râm.\nVăn hiến xưa nay tôn đất Trấn,\nĐịa linh hun đúc dòng Phước Giang.\nThư sinh tóc bạc hoài chuyện cũ,\nLên cao ngắm suốt dải trời Nam.”'
+                wallPreview: '“Nằm ngang thuyền lẻ bến Tân Triều,\nVừa lặn mặt trời sông phẳng phiu.\nChân ngựa dầm mang luồng tráng khí,\nLòng người gửi với nước trong veo.”',
+                bio: '• Thân thế: Tên nhỏ là An, tự Chỉ Sơn, hiệu Cấn Trai (1765 – 1825), người Minh Hương gốc Phúc Kiến; ông nội di cư ngụ tại xã Thanh Hòa, huyện Bình An, phủ Phước Long, trấn Biên Hòa. Sau khi cha mất (1773), ông theo mẹ dời vào Phiên Trấn (Gia Định), học thầy Võ Trường Toản.\n• Sự nghiệp: Đứng đầu nhóm “Gia Định Tam Gia” (cùng Lê Quang Định, Ngô Nhân Tịnh). Từng giữ chức Thượng thư Bộ Lại kiêm Bộ Lễ, Hiệp biện Đại học sĩ triều Nguyễn; khi mất thi hài được đưa về an táng tại làng Bình Trước (Biên Hòa).\n• Trước tác: Bộ địa chí lịch sử gồm 6 quyển “Gia Định thành thông chí” và “Cấn Trai thi tập” (Thoái thực truy biên tập, Quan quang tập, Khả dĩ tập).',
+                workHeading: 'Nguyên tác “Gia Định tam thập cảnh – Tân Triều đãi độ” (Cấn Trai thi tập)',
+                workSourceType: 'Nguyên tác & Bản dịch chuẩn',
+                fullText: 'Phiên âm (chữ Hán):\nTân Triều đãi độ cô chu hoành,\nNhật lạc vi mang hà thủy bình.\nMã túc mạn yêm thiên lý tráng,\nKhách tâm lao chú nhất giang thanh.\nHàm hoa mỹ lý trường lưu khứ,\nBô quả từ ô thâm thụ minh.\nThôn điếm quy lai môn thập khấu,\nTrúc liêm vân quyển nguyệt song minh.\n\nDịch nghĩa:\nBến quê Tân Triều thuyền lẻ nằm ngang,\nMặt trời lặn mờ mờ nước sông êm lặng.\nChân ngựa dầm xuống còn mang tráng khí đi ngàn dặm,\nLòng khách tha thiết gửi vào nước sông trong.\nNgậm hoa cá chép đẹp bơi theo dòng nước chảy,\nMớm quả cho con quạ hiền kêu trong lùm cây sâu.\nQuán trong thôn trở về gõ cửa mười tiếng,\nRèm trúc mây cuốn trăng cửa sổ sáng.\n\nDịch thơ (Hoài Anh – sách “Gia Định tam gia”, NXB Tổng hợp Đồng Nai, 2006):\n“Nằm ngang thuyền lẻ bến Tân Triều,\nVừa lặn mặt trời sông phẳng phiu.\nChân ngựa dầm mang luồng tráng khí,\nLòng người gửi với nước trong veo.\nNgậm hoa cá chép xuôi dòng lướt,\nMớm quả quạ hiền nép bụi kêu.\nTới quán trong thôn vừa gõ cửa,\nRèm tre mây cuốn, nguyệt vào theo.”'
             },
             {
                 id: 3, mapPos: [-4.2, -16.0], lookAngle: 0,
@@ -524,14 +610,15 @@
                 artifactUrl: 'https://product.hstatic.net/200000481913/product/a1b988b2-1331-4a82-86a1-6f608b2d9cf0_6773356271164fba9cdaa0334bdb2016_master.jpg',
                 artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
                 artifactCaption: 'Ấn phẩm “Thi Tướng Chiến Khu Xanh” viết về Huỳnh Văn Nghệ',
-                badge: 'Thi tướng Chiến khu Đ (1914 – 1977)',
+                badge: 'Thi tướng rừng xanh (1914 – 1977)',
                 title: 'Bài thơ “Nhớ Bắc” & Thơ Kháng chiến',
                 author: 'Nhà thơ – Tướng lĩnh Huỳnh Văn Nghệ (1914 – 1977)',
                 caption: 'Ảnh tư liệu Thi tướng Chiến khu Đ Huỳnh Văn Nghệ',
-                wallPreview: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ thuở mang gươm đi mở cõi\nNgàn năm thương nhớ đất Thăng Long.”',
-                bio: '• Quê quán: Sinh ngày 2/2/1914 tại làng Tân Tịch, tổng Chánh Mỹ Trung, tỉnh Biên Hòa (vùng Chiến khu Đ).\n• Sự nghiệp: Vị chỉ huy quân sự kiệt xuất của Chiến khu Đ (Khu bộ phó Khu 7, Cục trưởng Cục Quân huấn), đồng thời là nhà thơ tiêu biểu nhất của miền Đông Nam Bộ kháng chiến.\n• Phong cách: Mang âm hưởng hào sảng của người mở cõi phương Nam gắn bó máu thịt với sông Đồng Nai.',
-                workHeading: 'Toàn văn bài thơ “Nhớ Bắc” (Sáng tác năm 1946)',
-                fullText: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ thuở mang gươm đi mở cõi\nNgàn năm thương nhớ đất Thăng Long.\n\nAi nhớ người chăng? Ôi Nguyễn Hoàng!\nMà ta con cháu mấy đời hoang\nVẫn nghe trong máu buồn xa xứ\nNon nước Rồng Tiên nặng nhớ thương.\n\nVẫn nghe tiếng hát thời quan họ\nVang vọng trong từng câu lý thương\nVẫn nhớ dòng sông Hồng đỏ nặng\nPhù sa bồi đắp bãi dâu nương.\n\nTa đi giữ trọn miền Đông ấy\nSông Đồng Nai chảy thấu tim gan\nBao giờ Nam Bắc về chung một\nTa lại cùng nhau ngắm Thăng Long.”'
+                wallPreview: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ độ mang gươm đi mở cõi\nTrời Nam thương nhớ đất Thăng Long.”',
+                bio: '• Quê quán: Sinh ngày 2/2/1914 tại làng Tân Tịch, tổng Chánh Mỹ Hạ, quận Tân Uyên, tỉnh Biên Hòa (sau là xã Thường Tân, huyện Bắc Tân Uyên, Bình Dương; nay thuộc xã Thường Tân, TP.HCM); mất ngày 5/3/1977.\n• Sự nghiệp: Chi đội trưởng Chi đội 10, Khu trưởng kiêm Tư lệnh Khu 7, chỉ huy trận La Ngà (1948); ra Bắc làm Phó Cục trưởng Cục Quân huấn, Tổng cục phó Tổng cục Lâm nghiệp; năm 1965 trở về Nam làm Phó ban Kinh tài Trung ương Cục miền Nam; sau 1975 là Thứ trưởng Bộ Lâm nghiệp.\n• Vinh danh: Truy tặng Giải thưởng Nhà nước (2007) cho các tập thơ “Chiến khu xanh”, “Bên bờ sông xanh”, “Rừng thẳm sông dài”; truy tặng danh hiệu Anh hùng Lực lượng vũ trang nhân dân (2010).',
+                workHeading: 'Toàn văn nguyên tác 5 khổ bài thơ “Nhớ Bắc” (Huỳnh Văn Nghệ)',
+                workSourceType: 'Nguyên tác 5 khổ đầy đủ',
+                fullText: '“Ai về xứ Bắc ta đi với\nThăm lại non sông giống Lạc Hồng\nTừ độ mang gươm đi mở cõi\nTrời Nam thương nhớ đất Thăng Long.\n\nAi nhớ người chăng? Ôi Nguyễn Hoàng!\nMà ta con cháu mấy đời hoang\nVẫn nghe trong máu hồn xa xứ\nNon nước Rồng Tiên nặng nhớ thương.\n\nVẫn nghe tiếng hát thời quan họ\nXen nhịp từng câu vọng cổ buồn\nVẫn thương vẫn nhớ mùa vải đỏ\nMỗi lần phảng phất hương sầu riêng.\n\nSứ mạng ngàn thu dễ dám quên\nChinh Nam say bước quá xa miền\nKinh đô nhớ lại xa muôn dặm\nMuốn trở về quê, mơ cảnh tiên.\n\nAi đi về Bắc xin thăm hỏi\nHồn cũ anh hùng đất Cổ Loa\nHoàn Kiếm hồ xưa Linh Quy hỡi\nBao giờ mang trả kiếm dân ta?”\n\n(Ghi chú xuất xứ: Theo bản chép tay “Tiễn bạn về Bắc” do gia đình tác giả công bố, bài thơ khởi tác năm 1940 tại ga Sài Gòn; nhiều tuyển tập ghi lưu truyền rộng rãi tại Chiến khu Đ năm 1946. Hai chữ “Từ độ” và “Trời Nam” là nguyên tác đã được gia đình đính chính so với bản truyền miệng “Từ thuở / Ngàn năm”.)'
             },
             {
                 id: 4, mapPos: [4.2, -16.0], lookAngle: 0,
@@ -540,108 +627,115 @@
                 artifactFallbackUrl: 'https://vietmessenger.com/books/covers/kontro.jpg',
                 artifactCaption: 'Bìa tập truyện ngắn “Kòn Trô” của nhà văn Lý Văn Sâm',
                 badge: 'Nhà văn Đường rừng Nam Bộ (1921 – 2000)',
-                title: 'Kòn Trô & Sương Gió Biên Thùy',
+                title: 'Truyện ngắn “Kòn Trô” & Văn học Đường rừng',
                 author: 'Nhà văn Lý Văn Sâm (1921 – 2000)',
                 caption: 'Ảnh chân dung Nhà văn Lý Văn Sâm',
-                wallPreview: '“Rừng miền Đông thâm u mà hào sảng,\nCon người bước qua thác ghềnh bằng lòng nghĩa hiệp\nvà tiếng sáo ngân dài bên bến xuân.”',
-                bio: '• Quê quán: Sinh ngày 17/2/1921 tại làng Bình Trước, thành phố Biên Hòa, tỉnh Đồng Nai.\n• Sự nghiệp: Khởi bút năm 1941 với “Kòn Trô”, là cây bút tiên phong của dòng văn học đường rừng Nam Bộ; từng giữ chức Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam Việt Nam.\n• Tác phẩm tiêu biểu: Kòn Trô (1941), Sương gió biên thùy (1943), Ngàn năm mây bay, Nắng bên kia làng.',
-                workHeading: 'Toàn văn đoạn mở đầu truyện “Kòn Trô” (Lý Văn Sâm)',
-                fullText: '“Dòng sông Đồng Nai chảy qua những ghềnh đá Trị An tung bọt trắng xóa, rồi uốn mình lặng lẽ qua những cánh rừng đại ngàn miền Đông. Ở nơi đó, sương núi giăng mờ mỗi buổi sớm mai, tiếng chim rừng gọi bầy hòa cùng tiếng gió rì rào trên ngọn sao, ngọn dầu cổ thụ.\n\nNgười dân miền sơn cước sống phóng khoáng như mây trời, trọng nghĩa khinh tài, coi cái chết nhẹ tựa lông hồng nhưng một lời hứa thì nặng tựa núi cao. Kòn Trô đứng trên mỏm đá nhìn xuống thung lũng mờ sương, tay nắm chặt chuôi dao rừng, lòng thanh thản như chính dòng suối nguồn trong vắt quê hương mình...”'
+                wallPreview: '“Phụng dừng ngựa lại dưới chân một trái đồi nhỏ\nđể tìm phương hướng. Nàng nhìn quanh mình,\nchỉ thấy rừng cây trùng điệp chìm trong bóng tối mênh mang...”',
+                bio: '• Quê quán: Sinh ngày 17/2/1921 tại làng Bình Long, tổng Chánh Mỹ Thượng, huyện Tân Uyên, tỉnh Biên Hòa (gần khu vực Trị An, tỉnh Đồng Nai); mất ngày 14/9/2000.\n• Sự nghiệp: Khởi bút năm 1941 với truyện ngắn “Cây nhị sông Phố” và viết truyện đường rừng “Kòn Trô”; từng giữ chức Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam Việt Nam, Phó Tổng Thư ký Hội Văn học Nghệ thuật Việt Nam, Chủ tịch Hội Văn nghệ tỉnh Đồng Nai.\n• Tác phẩm tiêu biểu: Kòn Trô (in sách NXB Tân Việt, 1949), Nắng bên kia làng (1949), Ngoài mưa lạnh (1949), Sau dãy Trường Sơn (1949), Sương gió biên thùy (1950), Bến xuân (1980).',
+                workHeading: 'Đoạn mở đầu nguyên văn truyện ngắn “Kòn Trô” (Lý Văn Sâm)',
+                workSourceType: 'Trích nguyên văn',
+                fullText: '“Phụng dừng ngựa lại dưới chân một trái đồi nhỏ để tìm phương hướng. Nàng nhìn quanh mình, chỉ thấy rừng cây trùng điệp chìm trong bóng tối mênh mang và ngửa mặt lên cao cũng vẫn một vòm trời chót vót tối om như địa ngục. Phụng bắt đầu thấy bối rối mặc dầu xưa nay nàng vẫn có tiếng là gan góc. Nàng bắt loa hú dài một tiếng: rừng sâu đem tiếng vang trả lại cho nàng...”\n\n— Trích phần mở đầu truyện ngắn “Kòn Trô”, Lý Văn Sâm (tác phẩm tiên phong của dòng văn học đường rừng Nam Bộ lấy bối cảnh núi rừng miền Đông).'
             },
             {
                 id: 5, mapPos: [11.5, -16.0], lookAngle: 0,
                 portraitUrl: 'https://hopamviet.vn/assets/images/composers/BinhNguyenLoc.JPG',
                 portraitFallbackUrl: 'https://www.dtbooks.com.vn/images/authors/tai-xuong-17_1557995247.jpg',
                 portraitExtraUrl: 'https://nguoinoitieng.tv/images/nnt/1/0/aka.jpg',
-                badge: 'Nhà văn Hương gió Đồng Nai (1914 – 1987)',
-                title: 'Đò Dọc & Thổ Ngơi Đồng Nai',
+                badge: 'Nhà văn Nam Bộ (1914 – 1987)',
+                title: 'Tiểu thuyết “Đò Dọc” & Biên khảo Văn hóa Đồng Nai',
                 author: 'Nhà văn Bình Nguyên Lộc (1914 – 1987)',
                 caption: 'Ảnh chân dung Nhà văn Bình Nguyên Lộc (Tô Văn Tuấn)',
-                wallPreview: '“Dòng sông Đồng Nai chảy qua bao đời mở cõi,\nchở nặng phù sa ký ức của những đoàn người\nvai vác cày, lòng mang theo tiếng nói quê cha.”',
-                bio: '• Tên thật: Tô Văn Tuấn, sinh ngày 7/3/1914 tại làng Tân Uyên, tổng Chánh Mỹ Trung, tỉnh Biên Hòa.\n• Sự nghiệp: Một trong những nhà văn lớn nhất Nam Bộ thế kỷ XX với hơn 50 tiểu thuyết, 1.000 truyện ngắn và nhiều công trình biên khảo ngôn ngữ – văn hóa.\n• Tác phẩm tiêu biểu: Đò dọc (Giải thưởng Văn chương Toàn quốc 1959), Hương gió Đồng Nai, Thổ ngơi Đồng Nai.',
-                workHeading: 'Toàn văn trang viết trong “Hương Gió Đồng Nai” (Bình Nguyên Lộc)',
-                fullText: '“Ai đã từng đi trên những chuyến đò dọc xuôi ngược sông Đồng Nai mới thấm thía hết cái tình người mộc mạc mà sâu nặng của vùng đất này. Con sông không chỉ chở nặng phù sa nuôi sống những vườn bưởi Tân Triều, những cánh đồng lúa Biên Hòa, mà còn chở theo cả tiếng nói, câu hò và khí phách của lớp người đi mở cõi.\n\nMỗi tiếng địa phương vùng Đồng Nai – như tiếng ‘thổ ngơi’ thân thương – đều gói ghém cả một lịch sử khẩn hoang gian khổ nhưng chan chứa nghĩa tình đồng bào.”'
+                wallPreview: '“Hôm qua tôi đi trên đường Biên Hòa, thấy chuyện nầy\nđáng chú ý lắm là ở làng Xuân Trường, dựa hai bên đường,\nnhà mới cất lên rất nhiều, trông vui hết sức.”',
+                bio: '• Tên thật: Tô Văn Tuấn, sinh ngày 7/3/1914 tại làng Tân Uyên, tổng Chánh Mỹ Trung, quận Tân Uyên, tỉnh Biên Hòa; mất năm 1987.\n• Sự nghiệp: Tác giả lớn của văn học Nam Bộ thế kỷ XX với hơn 50 tiểu thuyết, hàng trăm truyện ngắn và các công trình biên khảo ngôn ngữ – văn hóa (gồm loạt bài “Thổ ngơi Đồng Nai” sưu tầm phương ngữ, ca dao miền Đông). Tập bản thảo đầu tay “Hương gió Đồng Nai” (viết khoảng 1935–1942) đã bị thất lạc trong chiến tranh năm 1945.\n• Tác phẩm tiêu biểu: Nhốt gió (1958), Đò dọc (1959 – Giải thưởng Văn chương Toàn quốc 1959–1960), Rừng mắm, Mưa thu nhớ tằm.',
+                workHeading: 'Trích đoạn nguyên văn tiểu thuyết “Đò dọc” (ấn bản 1959 / NXB Trẻ)',
+                workSourceType: 'Trích nguyên văn',
+                fullText: '“– Hôm qua tôi đi trên đường Biên Hòa, thấy chuyện nầy đáng chú ý lắm là ở làng Xuân Trường, dựa hai bên đường, nhà mới, cất lên rất nhiều, trông vui hết sức.\n– Yên giặc rồi dân trở về xứ cũ à?\n– Không, chỗ đó ngày xưa, hồi tiền chiến, không có nhà. Hỏi ra thì mới hay dân mới là những kẻ suy sụp như mình, lùi về vườn để thủ.\n– Sao họ không về làng họ, lại chọn chỗ đó?\n– Chắc làng họ đang bị nạn cướp bóc như làng mình. Còn tại sao họ chọn làng đó mà không chọn làng khác thì tôi thật bí... Trông ngộ quá. Một nếp nhà con con, xinh xắn, vén khéo, giữa một miếng vườn mới lập, cây còn non như cuộc đời chớm nở. Nó trẻ và mạnh làm sao!”\n\n— Trích tiểu thuyết “Đò dọc” (1959) – Bình Nguyên Lộc (kể về gia đình ông bà Nam Thành tản cư từ Bạc Liêu lên Sài Gòn rồi về miệt vườn Thủ Đức thời buổi giao thời).'
             },
             {
                 id: 6, mapPos: [-16.4, -10.5], lookAngle: -Math.PI / 2,
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/HOANG_VAN_BON_2.jpg',
                 artifactUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Dong_Nai_River_in_Bien_Hoa_%2815286968737%29.jpg',
-                artifactCaption: 'Sông Đồng Nai qua Biên Hòa – Bối cảnh “Miền Đất Ven Sông”',
-                badge: 'Giải thưởng Nhà nước (1928 – 2006)',
-                title: 'Tiểu thuyết “Miền Đất Ven Sông”',
-                author: 'Nhà văn Hoàng Văn Bổn (1928 – 2006)',
+                artifactCaption: 'Sông Đồng Nai qua Biên Hòa – Mạch nguồn tiểu thuyết Hoàng Văn Bổn',
+                badge: 'Giải thưởng Nhà nước (1930 – 2006)',
+                title: 'Tiểu thuyết Sử thi “Miền Đất Ven Sông”',
+                author: 'Nhà văn Hoàng Văn Bổn (1930 – 2006)',
                 caption: 'Ảnh chân dung Nhà văn Hoàng Văn Bổn',
-                wallPreview: '“Trên mảnh đất đỏ bazan và ven sông Đồng Nai,\nnhững thế hệ người lao động đã viết nên bản trường ca\nbằng mồ hôi, lòng quả cảm và khát vọng bình yên.”',
-                bio: '• Tên thật: Huỳnh Văn Bản, sinh ngày 7/5/1928 tại làng Bình Trước (nay thuộc phường Tân Mai, TP. Biên Hòa, Đồng Nai).\n• Sự nghiệp: Tham gia kháng chiến từ năm 1945 trong Chi đội 10 Biên Hòa, từng là Chủ tịch Hội Văn học Nghệ thuật Đồng Nai; truy tặng Giải thưởng Nhà nước năm 2007.\n• Tác phẩm tiêu biểu: Vỡ đất, Mùa mưa, Miền đất ven sông, Lũy hoa, Hàm Rồng.',
-                workHeading: 'Toàn văn đoạn văn trong “Miền Đất Ven Sông” (Hoàng Văn Bổn)',
-                fullText: '“Sông Đồng Nai đoạn chảy qua Biên Hòa nước xanh trong vắt, soi bóng những hàng tre ngà và những lò gốm đỏ lửa suốt bốn mùa. Đất ven sông hiền hòa là thế, nhưng khi giặc ngoại xâm đặt chân tới, từng bến đò Cù lao Phố, từng khu rừng Mã Đà, từng con dốc La Ngà đều hóa thành chiến lũy.\n\nNhững người thợ gốm, những bác nông phu hiền lành hôm qua còn cầm bay, cầm cuốc, hôm nay đã đứng thẳng hàng ngũ, lấy chính lòng yêu quê hương làm sức mạnh giữ trọn từng tấc đất ven sông.”'
+                wallPreview: '“Ơi Đồng Nai quê hương ta đó\nĐâu bốn mùa nước đỏ trào sôi\nCòn đâu thuở mẹ ta ngồi\nĐãi vàng trong cát, lở, bồi tháng năm?”',
+                bio: '• Tên khai sinh: Huỳnh Văn Bản, sinh ngày 7/5/1930 tại ấp Long Chiến, làng Bình Long, quận Tân Uyên, tỉnh Biên Hòa (sau thuộc xã Bình Lợi, huyện Vĩnh Cửu; nay thuộc phường Tân Triều, tỉnh Đồng Nai); mất ngày 12/5/2006 tại TP. Biên Hòa.\n• Sự nghiệp: Tham gia kháng chiến từ tháng 8/1945, hội viên sáng lập Hội Nhà văn Việt Nam, nguyên Phó Chủ tịch / Chủ tịch Hội Văn học Nghệ thuật Đồng Nai; được truy tặng Giải thưởng Nhà nước về Văn học Nghệ thuật năm 2007.\n• Tác phẩm tiêu biểu: Vỡ đất (1952), Bông hường bông cúc, Mùa mưa, Trên mảnh đất này, Tướng Lâm Kỳ Đạt, Hàm Rồng, Miền đất ven sông (3 tập), Khắc nghiệt (4 tập), Nước mắt giã biệt (4 tập).',
+                workHeading: 'Thơ về sông Đồng Nai & Giới thiệu sử thi “Miền đất ven sông”',
+                workSourceType: 'Trích thơ thật & Tư liệu chính thức',
+                fullText: '“Ơi Đồng Nai quê hương ta đó\nĐâu bốn mùa nước đỏ trào sôi\nCòn đâu thuở mẹ ta ngồi\nĐãi vàng trong cát\nLở, bồi tháng năm?\nĐồng Nai sông hỡi sông hời!”\n\n— Những câu thơ nổi tiếng của nhà văn Hoàng Văn Bổn viết về dòng sông Đồng Nai quê hương.\n\nVề tiểu thuyết “Miền đất ven sông” (gồm 3 tập, 847 trang, sáng tác 1983–1986; tập 1 mang tên “Dòng sông thơ trẻ”): Tác phẩm tái hiện theo lối sử thi cuộc sống và tinh thần chiến đấu của gia đình bác Sáu cùng nhân dân làng Bình Long ven sông Đồng Nai từ cuộc Khởi nghĩa Nam Kỳ (1940), Cách mạng Tháng Tám (1945) đến hết 9 năm kháng chiến chống Pháp (1954).'
             },
             {
                 id: 7, mapPos: [16.4, -10.5], lookAngle: Math.PI / 2,
                 portraitUrl: 'https://media.baodongnai.com.vn/upload/image/202506/medium/chan-dung_20250614003441.jpg',
-                badge: 'Ngòi bút Yêu nước Biên Hòa (1914 – 1956)',
-                title: 'Văn Chương & Báo Chí Cách Mạng Biên Hòa',
+                badge: 'Ngòi bút Tranh đấu (1914 – 1956)',
+                title: 'Văn Chương & Báo Chí Yêu Nước Nam Bộ',
                 author: 'Nhà văn – Nhà báo Dương Tử Giang (1914 – 1956)',
                 caption: 'Ảnh chân dung Nhà văn, Nhà báo liệt sĩ Dương Tử Giang',
-                wallPreview: '“Ngòi bút người nghệ sĩ không đứng ngoài nỗi đau nhân thế,\nmà phải là ánh lửa soi sáng niềm tin nơi bến bờ tự do.”',
-                bio: '• Tên thật: Nguyễn Tấn Sĩ, sinh năm 1914, gắn bó mật thiết với phong trào báo chí tiến bộ và văn nghệ kháng chiến tại Biên Hòa – Sài Gòn – Gia Định.\n• Cuộc đời & Hy sinh: Chủ trương nhiều tờ báo yêu nước vạch trần tội ác thực dân; anh dũng hy sinh năm 1956 trong cuộc phá khám Tân Hiệp (Biên Hòa, Đồng Nai).\n• Tác phẩm tiêu biểu: Tranh đấu, Một vũ trụ sụp đổ, Cô Sáu Tào Thưng, Ngọn lửa.',
-                workHeading: 'Toàn văn tuyên ngôn nghệ thuật của Dương Tử Giang',
-                fullText: '“Văn chương chân chính không phải là thứ trang sức nhàn rỗi nơi phòng khách, mà phải bắt rễ từ đời sống lầm than và khát vọng độc lập của nhân dân.\n\nDù ngòi bút có phải đối mặt với gông cùm hay nhà tù Tân Hiệp, người cầm bút chân chính vẫn giữ trọn khí tiết, viết bằng cả trái tim nóng hổi để thắp lên niềm tin vào ngày mai tươi sáng của dân tộc.”'
+                wallPreview: '“Con đường tranh đấu con đường sống\nMãi mãi bên nhau vẹn nghĩa tình.”\n(Dương Tử Giang – Thơ sáng tác trong tù)',
+                bio: '• Tên thật: Nguyễn Tấn Sĩ (1914 – 1956), quê gốc ở Bến Tre; là cây bút văn xuôi, kịch và báo chí tiến bộ tiêu biểu của phong trào văn chương tranh đấu đô thị Sài Gòn – Gia Định giai đoạn 1945–1954.\n• Hy sinh: Bị bắt giam tại nhà lao Tân Hiệp (Biên Hòa, Đồng Nai) và anh dũng hy sinh trong cuộc nổi dậy phá khám Tân Hiệp ngày 2/12/1956.\n• Tác phẩm tiêu biểu: Tranh đấu, Một vũ trụ sụp đổ (tiểu thuyết, 1949), Cô Sáu Tầu Thưng (1949), Vè Bảo Đại (1950), Nửa đêm về sáng, các vở tuồng lịch sử (Nguyễn Trung Trực quy thần, Ký Charton và Le Page...).',
+                workHeading: 'Trích thơ & Quan điểm cầm bút của Dương Tử Giang',
+                workSourceType: 'Trích tư liệu xác thực',
+                fullText: 'Hai câu thơ của Dương Tử Giang gắn với lịch sử nhà lao Tân Hiệp:\n“Con đường tranh đấu con đường sống\nMãi mãi bên nhau vẹn nghĩa tình.”\n\nTrích phát biểu lý tưởng của nhân vật Ngọc Nga trong tiểu thuyết “Tranh đấu”:\n“Tham gia vào cuộc tranh đấu nầy, chúng tôi sung sướng thấy mình đã tranh đấu từ lâu vì yêu công lý và nhân đạo, và ngày nay mình tiếp tục tranh đấu để mưu một đời sống hợp công lý, nhân đạo cho cả một dân tộc trong đó có mình.”\n\nQuan điểm viết văn hướng về nhân dân của Dương Tử Giang:\n“Câu văn trước, tư tưởng sau, câu văn cho dễ hiểu mới giúp tập sách len lỏi vào đại chúng được.”'
             },
             {
                 id: 8, mapPos: [-16.4, -2.5], lookAngle: -Math.PI / 2,
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/41/Dong_Nai_River_in_Bien_Hoa_%2815286968737%29.jpg',
                 badge: 'Kho tàng Văn học Dân gian Đồng Nai',
-                title: 'Ca Dao & Hò Sông Nước Đồng Nai',
+                title: 'Ca Dao & Dân Ca Vùng Đất Đồng Nai',
                 author: 'Tác giả dân gian miền Đông Nam Bộ',
                 caption: 'Ảnh chụp dòng Sông Đồng Nai đoạn qua Biên Hòa',
                 wallPreview: '“Đồng Nai gạo trắng nước trong\nAi đi đến đó lòng không muốn về.\nNhà Bè nước chảy chia hai\nAi về Gia Định, Đồng Nai thì về.”',
-                bio: '• Nguồn gốc: Hình thành qua hơn 300 năm khẩn hoang lập ấp của lưu dân trên vùng đất Trấn Biên – Đồng Nai, hòa quyện cùng văn hóa bản địa Chơro, Mạ, S’tiêng.\n• Đặc điểm nghệ thuật: Giàu chất trữ tình, lạc quan, phản ánh sự trù phú “gạo trắng nước trong” và tinh thần thượng võ của người miền Đông.',
-                workHeading: 'Tuyển tập Ca dao tiêu biểu vùng đất Đồng Nai',
-                fullText: '1.\n“Đồng Nai gạo trắng nước trong\nAi đi đến đó lòng không muốn về.”\n\n2.\n“Nhà Bè nước chảy chia hai\nAi về Gia Định, Đồng Nai thì về.”\n\n3.\n“Làm trai cho đáng nên trai\nPhú Xuân đã trải, Đồng Nai đã từng.”\n\n4.\n“Đèn nào cao bằng đèn Châu Đốc\nĐất nào dốc bằng đất Nam Vang\nMột mai em trở về làng\nBiên Hòa bưởi ngọt, đò ngang đón chờ.”\n\n5.\n“Ai về Biên Hòa thăm Văn Miếu\nNgắm dòng sông Phước nước xanh trong\nNhớ công tiền nhân đi mở cõi\nĐể lại muôn đời nghĩa non sông.”'
+                bio: '• Nguồn gốc: Hình thành qua hơn 300 năm khẩn hoang lập ấp của lưu dân trên vùng đất Trấn Biên – Đồng Nai, hòa quyện cùng văn hóa bản địa Chơro, Mạ, S’tiêng.\n• Đặc điểm nghệ thuật: Giàu chất trữ tình, lạc quan, phản ánh sự trù phú “gạo trắng nước trong”, vị thế đầu mối giao thương thủy và khí phách của người đi mở cõi.',
+                workHeading: 'Tuyển chọn Ca dao dân gian đích thực vùng Đồng Nai – Nam Bộ',
+                workSourceType: 'Ca dao dân gian lưu truyền',
+                fullText: '1.\n“Đồng Nai gạo trắng nước trong\nAi đi đến đó lòng không muốn về.”\n\n2.\n“Nhà Bè nước chảy chia hai\nAi về Gia Định, Đồng Nai thì về.”\n\n3.\n“Làm trai cho đáng nên trai\nPhú Xuân đã trải, Đồng Nai đã từng.”\n\n4.\n(Câu thơ truyền khẩu của người dân xứ bưởi Tân Triều, Đồng Nai):\n“Tân Triều tên gọi thân thương\nCù lao xứ Bưởi vấn vương bạn bè.”'
             },
             {
                 id: 9, mapPos: [16.4, -2.5], lookAngle: Math.PI / 2,
                 portraitUrl: 'https://cdn.anninhthudo.vn/images/TxdZwsk1Wx4jEL3aSnqVzg7FWMZv3L7CdxI8YQcMs8PKTthhAkZf_RPRXc6jx0HEPXhzLgrAMYg46lXSzVrGnA/khoivu.jpg.webp',
                 portraitFallbackUrl: 'https://www.vanchuongviet.org/data/images/201110/tacgia/khoivu_25028628111.jpg',
-                badge: 'Văn xuôi Đổi mới Đồng Nai',
+                badge: 'Văn xuôi Đổi mới Đồng Nai (1950 – 2026)',
                 title: 'Tiểu thuyết “Lời Nguyền Hai Trăm Năm”',
-                author: 'Nhà văn Khôi Vũ (Nguyễn Thái Hải)',
+                author: 'Nhà văn Khôi Vũ (Nguyễn Thái Hải, 1950 – 2026)',
                 caption: 'Ảnh chân dung Nhà văn Khôi Vũ (Nguyễn Thái Hải)',
-                wallPreview: '“Lịch sử không ngủ yên trong trang sách cũ,\nmà tiếp tục đối thoại với hiện tại qua ký ức\ncủa từng mái nhà ven sông Đồng Nai.”',
-                bio: '• Tên thật: Nguyễn Thái Hải (1950 – 2026), sống và sáng tác lâu năm tại thành phố Biên Hòa, tỉnh Đồng Nai.\n• Sự nghiệp: Cây bút văn xuôi chủ lực của Đồng Nai thời kỳ Đổi mới, đạt Giải thưởng Hội Nhà văn Việt Nam (1990) với tiểu thuyết “Lời nguyền hai trăm năm”.\n• Tác phẩm tiêu biểu: Lời nguyền hai trăm năm, Chuyến xe lam chiều, Theo dòng chảy Đồng Nai.',
-                workHeading: 'Toàn văn trích đoạn chủ đề “Lời Nguyền Hai Trăm Năm” (Khôi Vũ)',
-                fullText: '“Ba trăm năm kể từ ngày Lễ Thành Hầu Nguyễn Hữu Cảnh vâng lệnh vào kinh lược đất Đồng Nai, bao lớp phù sa đã bồi đắp nên những xóm làng trù phú bên Cù lao Phố. Lịch sử không chỉ nằm trong những tấm bia đá rêu phong, mà sống động trong từng nếp nghĩ, từng câu chuyện truyền đời của người dân xứ Biên Hòa.\n\nCon người hôm nay bước vào tương lai bằng chính sự thấu hiểu và trân trọng quá khứ của cha ông đã đổ mồ hôi, xương máu giữ gìn mảnh đất này.”'
+                wallPreview: '“Nói với Biển cả dùm ta: ta là một hạt muối của Biển cả!”\n(Trích tiểu thuyết “Lời nguyền hai trăm năm” – Khôi Vũ)',
+                bio: '• Tên thật: Nguyễn Thái Hải (1950 – 22/4/2026), sống và sáng tác lâu năm tại Biên Hòa, Đồng Nai; hội viên Hội Nhà văn Việt Nam.\n• Thành tựu: Cây bút văn xuôi chủ lực của Đồng Nai thời kỳ Đổi mới; tiểu thuyết “Lời nguyền hai trăm năm” (NXB Thanh Niên, 1989) đoạt Giải thưởng Hội Nhà văn Việt Nam năm 1990.\n• Tác phẩm tiêu biểu: Lời nguyền hai trăm năm, Người có một thời, Giữa dòng đời, Sông Luộc ở phương Nam, tập ký Theo dòng chảy Đồng Nai, sách thiếu nhi Cha con ông Mắt Mèo.',
+                workHeading: 'Trích đoạn nguyên văn tiểu thuyết “Lời nguyền hai trăm năm” (NXB Thanh Niên, 1989)',
+                workSourceType: 'Trích nguyên văn',
+                fullText: '“Hai Thìn trở về làng biển Cát. Điều ấy ai cũng nghĩ sẽ phải xảy ra. Vậy mà khi nó xảy ra thì mọi người lại hoài nghi chưa ai tin ngay đó là sự thật. Tận đến lúc Hai Thìn tuyên bố:\n– Tôi trở lại sống chết với bà con, sống chết với Biển cả!\nNgười ta mới vui mừng truyền tai nhau cái tin vua biển lại về với biển...\nGió biển ào vào từ ngoài khơi hỏi anh:\n– Vua biển có khỏe không?\nAnh trả lời theo cách của mình:\n– Vẫn chưa ai vật ta chết nổi!\nGió biển quấn quít:\n– Ở lại đây đừng đi đâu nữa nghe chưa?\nAnh gật đầu:\n– Phải! Ta ở lại đây chẳng đi đâu nữa. Rồi ta sẽ thu xếp đưa cả vợ con ta về đây ở!\nGió biển dâng anh vị mặn của muối:\n– Hãy nếm đi vua biển! Cho da thịt hồng hào săn chắc lại!\nAnh cảm ơn theo cách của mình:\n– Nói với Biển cả dùm ta: ta là một hạt muối của Biển cả!”'
             },
             {
                 id: 10, mapPos: [16.4, 5.5], lookAngle: Math.PI / 2,
-                portraitUrl: 'https://media.baodongnai.com.vn/upload/image/202610/thumbnail/bbb_20261009095434.jpg',
-                portraitFallbackUrl: 'https://vanchuongthanhphohochiminh.vn/upload/1_thutran_2.jpg',
-                portraitExtraUrl: 'https://www.trieuxuan.vn/datafiles/img_data/images/Thutran_jpg-1.jpg',
+                portraitUrl: 'https://vanchuongthanhphohochiminh.vn/upload/1_thutran_2.jpg',
+                portraitFallbackUrl: 'https://www.trieuxuan.vn/datafiles/img_data/images/Thutran_jpg-1.jpg',
                 artifactUrl: 'https://www.nxbtre.com.vn/Images/Book/NXBTreStoryFull_15522012_115205.jpg',
-                artifactCaption: 'Bìa truyện dài “Đường Bong Bóng Bay” – Thu Trân',
+                artifactCaption: 'Bìa truyện dài “Đường Bong Bóng Bay” – Thu Trân (NXB Trẻ)',
                 badge: 'Văn học Đương đại Đồng Nai',
-                title: 'Tập truyện “Đường Bong Bóng Bay”',
-                author: 'Nhà văn nữ Thu Trân',
-                caption: 'Ảnh chân dung Nhà văn nữ Thu Trân',
-                wallPreview: '“Giữa nhịp sống công nghiệp hối hả hôm nay,\nvẫn còn đó một góc tâm hồn lắng nghe tiếng gió\nthổi qua những vườn bưởi xanh ngát ven sông.”',
-                bio: '• Quê quán & Hoạt động: Sinh năm 1963 tại Biên Hòa, gắn bó với đời sống văn học nghệ thuật tỉnh Đồng Nai từ năm 1981, hội viên Hội Nhà văn Việt Nam.\n• Phong cách sáng tác: Giọng văn nữ tính, tinh tế, giàu lòng trắc ẩn về thân phận con người và vẻ đẹp bình dị của quê hương Đồng Nai.\n• Tác phẩm tiêu biểu: Đường bong bóng bay, Phía sau vầng trăng, Nắng trên triền sông, Mùa hoa bưởi trắng.',
-                workHeading: 'Toàn văn đoạn tản văn “Mùa Hoa Bưởi Ven Sông” (Thu Trân)',
-                fullText: '“Tháng Chạp về, dọc theo những con đường nhỏ dẫn vào Cù lao Tân Triều, hương hoa bưởi lại tỏa thơm ngát cả một góc trời. Những chùm hoa trắng muốt, nhụy vàng tinh khôi khẽ rung rinh trong làn gió nhẹ từ sông Đồng Nai thổi vào.\n\nDù Biên Hòa hôm nay đã vươn mình thành đô thị công nghiệp sôi động, chỉ cần bước chân dưới tán vườn xanh mát ấy, ta lại thấy tâm hồn mình lắng lại, dịu dàng và ấm áp như trở về với vòng tay quê mẹ.”'
+                title: 'Truyện dài “Đường Bong Bóng Bay”',
+                author: 'Nhà văn nữ Thu Trân (Nguyễn Thu Trân, sinh 1963)',
+                caption: 'Ảnh chân dung Nhà văn Nguyễn Thu Trân',
+                wallPreview: '“Viết văn để sống cho ra hồn.”\n(Tâm niệm nghề văn của nhà văn Nguyễn Thu Trân)',
+                bio: '• Quê quán & Hội viên: Tên khai sinh là Nguyễn Thu Trân, sinh năm 1963 tại Biên Hòa, Đồng Nai; hội viên Hội Nhà văn TP.HCM và Hội Nhà văn Việt Nam.\n• Phong cách sáng tác: Sáng tác phong phú cho cả thiếu nhi – tuổi học trò và người lớn, giàu lòng trắc ẩn về thân phận con người.\n• Tác phẩm chính: Đường bong bóng bay (1993 – Giải khuyến khích cuộc thi Văn học thiếu nhi vì tương lai đất nước), Con mèo lửa (1995), Ông thầy cũ kỹ (2002), Bốn người nhẹ như chiếc lá (2005), Hồ thiêng (2007), Chông chênh ngọn gió trở về (2008), Gia phả mùi rơm rạ (2013), Sài Gòn inbox (2019), Mộc em (thơ, 2018).',
+                workHeading: 'Giới thiệu chính thức truyện dài “Đường bong bóng bay” (NXB Trẻ)',
+                workSourceType: 'Tư liệu chính thức NXB Trẻ',
+                fullText: '“Viết văn để sống cho ra hồn.” — Quan niệm sáng tác của nhà văn Nguyễn Thu Trân.\n\nGiới thiệu nội dung “Đường bong bóng bay” (theo NXB Trẻ):\nTác phẩm kể về cậu bé Lực sống mưu sinh vất vả cùng ông nội mù. Vì cuộc sống khó khăn, Lực chỉ học hết lớp hai rồi đi bán kẹo kéo phụ giúp gia đình. Lực có biệt tài tự chế ra một thứ bong bóng bay to tròn với nhiều màu sắc rực rỡ.\n\nMột hôm, Lực tình cờ làm quen với cô bé Diễm My – cô học trò lớp 5 bị bệnh ung thư máu, dù mắc bệnh hiểm nghèo nhưng rất lạc quan và yêu đời. Hai đứa trẻ với hai hoàn cảnh trái ngược nhưng cùng chung một tâm hồn trong sáng, giàu nghị lực đã trở thành đôi bạn thân thiết. Chính sự gắn bó và niềm tin từ cậu bé bán kẹo kéo đã giúp Diễm My thêm lạc quan, yêu đời vượt qua bệnh tật.'
             },
             {
                 id: 11, mapPos: [16.4, 12.5], lookAngle: Math.PI / 2,
                 portraitUrl: 'https://images2.thanhnien.vn/thumb_w/686/528068263637045248/2024/12/17/9df49b462e2f9371ca3e-17344395972291212638028-108-889-1920-2248-crop-1734440471819236758673.jpg',
                 portraitFallbackUrl: 'https://cdn2.tuoitre.vn/nld/291774122806476800/2023/6/18/8-nguyen-mot-1687098379579536110427.jpg',
                 portraitExtraUrl: 'https://trieuxuan.vn/datafiles/img_data/images/NMot-van_jpg-1.jpg',
-                badge: 'Văn xuôi Đương đại Đồng Nai',
+                badge: 'Giải thưởng Hội Nhà văn VN 2023',
                 title: 'Tiểu thuyết “Từ Giờ Thứ Sáu Đến Giờ Thứ Chín”',
-                author: 'Nhà văn Nguyễn Một',
+                author: 'Nhà văn Nguyễn Một (sinh 1964)',
                 caption: 'Ảnh chân dung Nhà văn Nguyễn Một',
-                wallPreview: '“Chiến tranh đi qua để lại những vết xước lặng thầm,\nnhưng tình yêu thương và khát vọng sống thiện lương\nvẫn nảy mầm trên vùng đất từng chịu nhiều đạn bom.”',
-                bio: '• Quê quán & Hoạt động: Sinh năm 1964 tại Quảng Nam, sinh sống và sáng tác nhiều thập kỷ tại Đồng Nai từ năm 1975; hội viên Hội Nhà văn Việt Nam.\n• Thành tựu: Tác giả hơn 20 đầu sách văn xuôi, nhận nhiều giải thưởng uy tín trong nước và quốc tế; tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín” được đánh giá rất cao.\n• Tác phẩm tiêu biểu: Đất trời vần vũ, Ngược mặt trời, Từ giờ thứ sáu đến giờ thứ chín.',
-                workHeading: 'Toàn văn thông điệp nhân văn trong tác phẩm của Nguyễn Một',
-                fullText: '“Trên mảnh đất miền Đông từng hứng chịu biết bao bom cày đạn xới, điều kỳ diệu nhất không chỉ là màu xanh của những cánh rừng đã hồi sinh, mà là sức sống bền bỉ trong tâm hồn con người.\n\nSau những mất mát và chia ly của chiến tranh, tình người bao dung và khát vọng hướng thiện vẫn luôn là ngọn đèn ấm áp soi sáng hành trình của mỗi phận người đi qua giông bão.”'
+                wallPreview: '“Tin tức chiến sự dồn dập, đạn nổ pháo bay khắp nơi\ntừ nông thôn đến thành thị...”\n(Trích tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín”)',
+                bio: '• Tên thật: Dương Văn Chương, sinh ngày 14/12/1964 tại Duy Xuyên, Quảng Nam; vào sinh sống và sáng tác lâu năm tại Đồng Nai từ năm 1975; hội viên Hội Nhà văn Việt Nam.\n• Thành tựu: Tác giả nhiều đầu sách văn xuôi và sách thiếu nhi; tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín” (NXB Hội Nhà văn, 2023) đoạt Giải thưởng Hội Nhà văn Việt Nam năm 2023.\n• Tác phẩm tiêu biểu: Hoa dủ dẻ (1997), Đất trời vần vũ (2009), Ngược mặt trời (2012), Từ giờ thứ sáu đến giờ thứ chín (2023).',
+                workHeading: 'Trích đoạn nguyên văn tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín” (2023)',
+                workSourceType: 'Trích nguyên văn',
+                fullText: '“Tin tức chiến sự dồn dập, đạn nổ pháo bay khắp nơi từ nông thôn đến thành thị. Những quả phụ trẻ khăn tang trắng vẫn bồng con nhỏ đi lãnh tiền tử tuất, những thương phế binh chiều chiều vẫn chống nạng đến quán rượu của bà Mười trước cổng nhà ga để uống rượu, bình luận về cuộc chiến và chửi thề.”\n\n— Trích tiểu thuyết “Từ giờ thứ sáu đến giờ thứ chín” (Nguyễn Một, 2023; dài 335 trang, 32 chương, kể câu chuyện tình yêu và thân phận con người trong bối cảnh miền Nam giai đoạn 1970–1975).\n\nChia sẻ của tác giả Nguyễn Một về tác phẩm:\n“Tôi viết để mọi người, nhất là giới trẻ có thêm tác phẩm để hiểu quá khứ của ông cha, từ đó trân trọng quá khứ và biết ứng xử với tương lai.”'
             },
             {
                 id: 12, mapPos: [-16.4, 5.5], lookAngle: -Math.PI / 2,
@@ -650,13 +744,14 @@
                 artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f3/Pomelo_fruit.jpg',
                 artifactCaption: 'Ảnh thật Bưởi đặc sản miền Nam Việt Nam',
                 badge: 'Văn hóa & Thi ca Cù lao Tân Triều',
-                title: 'Hương Bưởi Tân Triều Trong Thi Ca Đồng Nai',
-                author: 'Đặc sản văn hóa Cù lao Tân Triều (Huyện Vĩnh Cửu, Đồng Nai)',
+                title: 'Làng Bưởi Tân Triều Trong Văn Hóa Đồng Nai',
+                author: 'Cù lao Tân Triều (xã Tân Bình cũ; nay thuộc phường Tân Triều, tỉnh Đồng Nai)',
                 caption: 'Ảnh vườn bưởi trĩu quả tại Việt Nam',
-                wallPreview: '“Tháng chạp hoa bưởi trắng vườn,\nHương bay theo gió vấn vương áo dài.\nMời người ghé bến Đồng Nai,\nThưởng thức vị ngọt tháng ngày thanh bình.”',
-                bio: '• Địa danh: Làng bưởi Tân Triều thuộc xã Tân Bình, huyện Vĩnh Cửu, tỉnh Đồng Nai, được bao bọc bởi dòng sông Đồng Nai hiền hòa.\n• Giá trị văn hóa: Giống bưởi đường lá cam Tân Triều nổi tiếng hàng trăm năm với vị ngọt thanh, hương thơm dịu nhẹ, đi vào ca dao, thơ ca và trở thành biểu tượng hiếu khách của người Đồng Nai.',
-                workHeading: 'Toàn văn bài thơ “Về Thăm Tân Triều” (Thơ ca ngợi quê hương Đồng Nai)',
-                fullText: '“Ai về xứ bưởi Tân Triều\nNghe câu hát đợi bên chiều sông xanh\nLá cam ủ ngọt trên cành\nChắt chiu phù sa kết thành hương quê.\n\nTháng Giêng hoa trắng lối về\nOng bay rộn rã say mê nắng vàng\nDòng sông chở nặng đò ngang\nGửi tình Biên Hòa theo ngàn câu thơ.\n\nDù đi xa mấy bến bờ\nVẫn thương vị ngọt đơn sơ quê nhà\nĐồng Nai đất nghĩa tình hoa\nMời người ghé lại chan hòa niềm vui.”'
+                wallPreview: '“Tân Triều tên gọi thân thương\nCù lao xứ Bưởi vấn vương bạn bè.”\n(Câu thơ truyền khẩu của người dân Tân Triều)',
+                bio: '• Địa danh: Cù lao Tân Triều nằm ven sông Đồng Nai (trước đây thuộc xã Tân Bình, huyện Vĩnh Cửu; từ 1/7/2025 thuộc phường Tân Triều, tỉnh Đồng Nai).\n• Nguồn gốc: Theo lịch sử địa phương, năm 1869 khi xây dựng nhà thờ Tân Triều, cha xứ mang hai cây bưởi giống từ Brazil về trồng trước sân nhà thờ; nhờ thổ nhưỡng phù sa sông Đồng Nai, cây phát triển tươi tốt, cho trái ngọt thanh (đặc biệt là giống bưởi đường lá cam) và được người dân chiết cành nhân rộng thành làng bưởi nổi tiếng.\n• Dấu ấn văn học: Bến đò Tân Triều từng đi vào thơ chữ Hán của danh nhân Trịnh Hoài Đức trong bài “Tân Triều đãi độ” (Cấn Trai thi tập).',
+                workHeading: 'Câu thơ dân gian Tân Triều & Giá trị văn hóa – ẩm thực địa phương',
+                workSourceType: 'Tư liệu văn hóa địa phương',
+                fullText: '“Tân Triều tên gọi thân thương\nCù lao xứ Bưởi vấn vương bạn bè.”\n\nNgoài câu thơ truyền khẩu mộc mạc ấy, bưởi Tân Triều đã được Cục Sở hữu trí tuệ cấp chỉ dẫn địa lý (2012) và trở thành điểm du lịch văn hóa – sinh thái đặc trưng của Đồng Nai với nhiều sản vật truyền thống như bưởi đường lá cam, gỏi bưởi, rượu bưởi, chè bưởi, nem bưởi.'
             },
             {
                 id: 13, mapPos: [2.1, 7.2], lookAngle: -Math.PI / 2,
@@ -665,26 +760,28 @@
                 artifactFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/96/Rice_container%2C_Bien_Hoa_ceramic%2C_green_glaze_-_Nguyen_dynasty%2C_19th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05298.JPG',
                 artifactCaption: 'Hiện vật Gốm Biên Hòa trưng bày tại Bảo tàng Mỹ thuật Việt Nam',
                 badge: 'Di sản Mỹ thuật & Thủ công Truyền thống',
-                title: 'Gốm Men Xanh Trổ Thủng Biên Hòa',
-                author: 'Làng nghề Gốm Biên Hòa hơn 300 năm bên sông Đồng Nai',
+                title: 'Gốm Men Xanh Trổ Bông Biên Hòa',
+                author: 'Làng nghề Gốm Biên Hòa & Trường Mỹ nghệ Bản xứ Biên Hòa (1903)',
                 caption: 'Ảnh thật Gốm Biên Hòa men xanh tại Bảo tàng Mỹ thuật Việt Nam',
-                wallPreview: '“Đất sét Biên Hòa qua lửa đỏ,\nHóa thành sắc men xanh ngọc bích,\nChở cả hồn cốt ngàn năm đặt lên mái ngói Văn Miếu.”',
-                bio: '• Lịch sử hình thành: Ra đời từ thế kỷ XVII – XVIII khi lưu dân khai phá vùng Cù lao Phố – Biên Hòa, phát triển rực rỡ sau khi Trường Mỹ nghệ Bản xứ Biên Hòa thành lập năm 1903.\n• Kỹ thuật độc bản: Nổi tiếng với sắc “men xanh đồng trổ bông” (vert de Bienhoa), kỹ thuật khắc chìm, đắp nổi và trổ thủng tinh xảo.\n• Dấu ấn kiến trúc: Tạo nên mái ngói men xanh uy nghi của Văn Miếu Trấn Biên.',
-                workHeading: 'Bài minh ca ngợi Nghệ thuật Gốm Biên Hòa',
-                fullText: '“Lấy đất phù sa bên bờ sông Phước,\nHòa cùng tro trấu, đá ong rừng miền Đông,\nQua bàn tay tài hoa của người thợ Biên Hòa,\nHóa thành sắc men xanh ngọc bích lung linh.\n\nMỗi đường khắc chìm, mỗi nét trổ thủng,\nLà một bức tranh kể chuyện quê hương:\nRồng bay phượng múa, hoa sen thanh khiết,\nGửi hồn đất Đồng Nai vươn xa khắp bốn phương.”'
+                wallPreview: '“Nét khắc chìm tỉ mỉ kết hợp sắc men xanh đồng trổ bông\n(vert de Bienhoa) tạo nên dấu ấn độc bản\ncủa gốm mỹ nghệ Biên Hòa trên trường quốc tế.”',
+                bio: '• Lịch sử hình thành: Nghề gốm ở Biên Hòa hình thành từ rất sớm (từ dấu tích khảo cổ Bình Đa đến các lò gốm lưu dân người Việt – Hoa tại Cù lao Phố, Tân Vạn). Bước ngoặt mỹ thuật hiện đại bắt đầu khi Trường Dạy nghề Biên Hòa thành lập năm 1903 (sau đổi tên là Trường Mỹ nghệ Bản xứ Biên Hòa), đặc biệt phát triển rực rỡ từ năm 1923 dưới sự điều hành của vợ chồng hiệu trưởng Robert Balick và trưởng ban gốm Mariette Balick.\n• Kỹ thuật độc bản: Khắc chìm, đắp nổi, chạm lộng (trổ thủng) và phối nhiều màu men từ đất sét địa phương cùng tro trấu, đá ong; nổi tiếng nhất là sắc “men xanh đồng trổ bông” (vert de Bienhoa).\n• Dấu ấn kiến trúc: Trường xưa nay là Trường Cao đẳng Mỹ thuật Trang trí Đồng Nai; tại Văn Miếu Trấn Biên (phục dựng 1998–2002), mái kiến trúc sử dụng ngói lưu ly men xanh ngọc đặc trưng.',
+                workHeading: 'Đặc trưng kỹ thuật & Giá trị di sản Gốm mỹ nghệ Biên Hòa',
+                workSourceType: 'Tư liệu di sản thủ công mỹ nghệ',
+                fullText: 'Gốm Biên Hòa nổi bật với sự kết hợp giữa nguồn đất sét trắng – đất sét màu vùng Tân Vạn, Biên Hòa với bài men tro trấu, vôi, đá ong và kỹ thuật khắc chìm, chạm lộng tinh xảo.\n\nTừ các kỳ triển lãm quốc tế tại Paris (1925, 1931) đến ngày nay, dòng gốm mang sắc “men xanh đồng trổ bông” (vert de Bienhoa) đã trở thành biểu tượng nghệ thuật thủ công tiêu biểu của vùng đất Đồng Nai.'
             },
             {
                 id: 14, mapPos: [-16.4, 12.5], lookAngle: -Math.PI / 2,
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/cb/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28r%E1%BB%ABng_M%C3%A3_%C4%90%C3%A0%29.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/1/18/Cat_Tien_National_Park%2C_Vietnam.jpg',
                 badge: 'Thiên nhiên & Văn chương Chiến khu Đ',
-                title: 'Rừng Già Mã Đà Trong Trang Viết Miền Đông',
-                author: 'Ký sự & Trường ca Chiến khu Đ (Vĩnh Cửu, Đồng Nai)',
-                caption: 'Ảnh chụp Rừng Mã Đà – Chiến khu Đ (Đồng Nai)',
-                wallPreview: '“Dưới tán cây kơ-nia, cây bằng lăng rừng Mã Đà,\nnhững vần thơ viết vội trên báng súng vẫn sáng mãi\nniềm tin vào ngày non sông thu về một mối.”',
-                bio: '• Không gian văn học: Rừng Mã Đà (Khu Bảo tồn Thiên nhiên – Văn hóa Đồng Nai, huyện Vĩnh Cửu) vừa là căn cứ địa cách mạng anh hùng vừa là cái nôi nuôi dưỡng nhiều thế hệ nhà văn, nhà thơ kháng chiến như Huỳnh Văn Nghệ, Lý Văn Sâm, Hoàng Văn Bổn...\n• Giá trị tinh thần: Câu thơ “Mã Đà sơn cước anh hùng tụ” đã trở thành biểu tượng bất tử của đất thép Đồng Nai.',
-                workHeading: 'Toàn văn Khúc tráng ca “Mã Đà Sơn Cước”',
-                fullText: '“Mã Đà sơn cước anh hùng tụ,\nRừng che bộ đội, rừng vây quân thù.\nTán sao, tán dầu vươn cao giữ đất,\nSuối Linh, suối Nhung rì rào hát khúc quân hành.\n\nDưới ánh đèn dầu trong căn hầm địa đạo,\nTrang nhật ký chiến trường vẫn ấm áp vần thơ:\nViết về mẹ già Lạc An thức thâu đêm giã gạo,\nViết về cô giao liên băng rừng vượt suối Hiếu Liêm.\n\nĐể hôm nay rừng Mã Đà xanh ngát,\nSoi bóng Hồ Trị An lấp lánh ánh mặt trời,\nVang mãi bản anh hùng ca đất thép Đồng Nai.”'
+                title: 'Rừng Mã Đà & Thơ Ca Chiến Khu Đ',
+                author: 'Vùng căn cứ Chiến khu Đ (xã Trị An, xã Phú Lý, tỉnh Đồng Nai)',
+                caption: 'Ảnh chụp khu rừng Mã Đà – Di tích Chiến khu Đ (Đồng Nai)',
+                wallPreview: '“Tôi là người lăn lóc giữa đường trần,\nKhông phân biệt lúc mài gươm múa bút\nĐời chiến sĩ máu hòa lệ, mực\nCòn yêu thương là chiến đấu không thôi.”\n(Huỳnh Văn Nghệ)',
+                bio: '• Không gian lịch sử – sinh thái: Rừng Mã Đà thuộc Khu Bảo tồn Thiên nhiên – Văn hóa Đồng Nai (trước đây thuộc huyện Vĩnh Cửu; từ 1/7/2025 thuộc địa bàn xã Trị An và xã Phú Lý, tỉnh Đồng Nai). Đây là trung tâm của Chiến khu Đ anh hùng – nơi đứng chân của nhiều cơ quan đầu não cách mạng và nuôi dưỡng sáng tác của các nhà văn, nhà thơ kháng chiến như Huỳnh Văn Nghệ, Lý Văn Sâm, Hoàng Văn Bổn...\n• Tinh thần lịch sử: Câu nói truyền thống “Rừng che bộ đội, rừng vây quân thù” đã gắn liền với ký ức chiến đấu và sáng tác văn nghệ tại Chiến khu Đ.',
+                workHeading: 'Trích nguyên văn thơ Huỳnh Văn Nghệ trong tập “Bên bờ sông xanh”',
+                workSourceType: 'Trích nguyên văn thơ Huỳnh Văn Nghệ',
+                fullText: '“Tôi là người lăn lóc giữa đường trần,\nKhông phân biệt lúc mài gươm múa bút\nĐời chiến sĩ máu hòa lệ, mực\nCòn yêu thương là chiến đấu không thôi.\nSuốt một đời gươm chẳng ráo mồ hôi\nThì không lẽ bút phải chờ kiếp khác.\nTrên lưng ngựa múa gươm và ca hát,\nLòng ta say chiến trận đến thành thơ...”\n\n— Trích thơ của Thi tướng Chiến khu Đ Huỳnh Văn Nghệ (tập thơ “Bên bờ sông xanh”).'
             },
             {
                 id: 15, isSaBan: true, mapPos: [0, 4.6], lookAngle: 0,
@@ -694,45 +791,46 @@
                 title: 'Sa Bàn Quân Sự - Lịch Sử Chiến Khu Đ (Tỉnh Đồng Nai)',
                 author: '“Miền Đông gian lao mà anh dũng” • 11 điểm di tích & thủy văn',
                 caption: 'Ảnh chụp Tượng đài Di tích Lịch sử Chiến khu Đ (Đồng Nai)',
-                wallPreview: '“Rừng che bộ đội, rừng vây quân thù.\nMã Đà sơn cước anh hùng tụ.”',
-                bio: '• Quy mô sa bàn: Tái hiện chuẩn xác địa hình rừng núi Mã Đà, hệ thống sông Đồng Nai, sông Bé, Suối Linh, Suối Nhung, lòng hồ Trị An, tuyến đường giao liên chiến lược và các căn cứ đầu não như Trung ương Cục miền Nam (1961–1962), Khu ủy miền Đông, Ban An ninh miền Đông, Địa đạo Suối Linh...\n• Giá trị lịch sử: Căn cứ địa cách mạng trọng yếu bậc nhất của miền Đông Nam Bộ.',
+                wallPreview: '“Rừng che bộ đội, rừng vây quân thù.”\n— Chiến khu Đ, vùng đất căn cứ cách mạng anh hùng của miền Đông Nam Bộ.',
+                bio: '• Quy mô sa bàn: Tái hiện địa hình rừng núi Mã Đà, hệ thống sông Đồng Nai, sông Bé, Suối Linh, Suối Nhung, lòng hồ Trị An, tuyến đường giao liên chiến lược và các căn cứ đầu não như Trung ương Cục miền Nam (1961–1962), Khu ủy miền Đông Nam Bộ (1962–1967), Ban An ninh miền Đông, Địa đạo Suối Linh...\n• Giá trị lịch sử: Căn cứ địa cách mạng trọng yếu bậc nhất của miền Đông Nam Bộ qua hai cuộc kháng chiến (được xếp hạng Di tích lịch sử Quốc gia đặc biệt).',
                 workHeading: 'Tổng quan không gian Lịch sử – Văn hóa Chiến khu Đ',
-                fullText: '“Rừng che bộ đội, rừng vây quân thù.\nMã Đà sơn cước anh hùng tụ.”\n\nHãy bấm vào từng thẻ địa danh phía trên để xem đầy đủ thông tin lịch sử và vị trí địa lý của 11 điểm di tích trọng yếu trên Sa bàn Chiến khu Đ!'
+                workSourceType: 'Tư liệu di tích lịch sử',
+                fullText: '“Rừng che bộ đội, rừng vây quân thù.”\n\nHãy bấm vào từng thẻ địa danh phía trên để xem đầy đủ thông tin lịch sử đã kiểm chứng và vị trí tương đối của 11 điểm di tích – thủy văn trên Sa bàn Chiến khu Đ!'
             }
         ];
 
         const QUIZ_QUESTIONS = [
-            { q: 'Văn Miếu đầu tiên ở vùng đất phương Nam (Văn Miếu Trấn Biên, Biên Hòa) được khởi dựng vào năm nào?', options: ['Năm 1698', 'Năm 1715', 'Năm 1765', 'Năm 1802'], ans: 1, note: 'Văn Miếu Trấn Biên được xây dựng vào mùa thu năm Ất Mùi (1715) dưới thời chúa Nguyễn Phúc Chu.' },
-            { q: 'Tác giả nào đứng đầu nhóm “Gia Định Tam Gia” và viết bộ địa chí nổi tiếng “Gia Định Thành Thông Chí”?', options: ['Trịnh Hoài Đức', 'Bình Nguyên Lộc', 'Hoàng Văn Bổn', 'Lý Văn Sâm'], ans: 0, note: 'Danh nhân Trịnh Hoài Đức (1765–1825) đứng đầu Gia Định Tam Gia, để lại bộ Gia Định Thành Thông Chí vô giá.' },
-            { q: 'Câu thơ “Từ thuở mang gươm đi mở cõi / Ngàn năm thương nhớ đất Thăng Long” nằm trong bài thơ nào của Thi tướng Huỳnh Văn Nghệ?', options: ['Sông Đồng Nai', 'Chiến khu xanh', 'Nhớ Bắc', 'Hương rừng miền Đông'], ans: 2, note: 'Bài thơ “Nhớ Bắc” được Huỳnh Văn Nghệ sáng tác năm 1946 tại vùng Chiến khu Đ.' },
-            { q: 'Dòng gốm truyền thống hơn 300 năm tuổi ở Đồng Nai nổi tiếng với kỹ thuật và sắc men nào?', options: ['Gốm hoa nâu', 'Men xanh đồng trổ thủng', 'Men ngọc Chu Đậu', 'Gốm đen không men'], ans: 1, note: 'Gốm Biên Hòa nổi tiếng với sắc men xanh đồng trổ bông (vert de Bienhoa) và kỹ thuật trổ thủng, khắc chìm tinh xảo.' },
-            { q: 'Tác phẩm “Kòn Trô” (1941) mở đầu cho dòng văn học đường rừng Nam Bộ là sáng tác của nhà văn nào?', options: ['Nguyễn Một', 'Khôi Vũ', 'Dương Tử Giang', 'Lý Văn Sâm'], ans: 3, note: 'Nhà văn Lý Văn Sâm (sinh tại Biên Hòa) khởi bút với Kòn Trô năm 1941 khi mới 20 tuổi.' },
-            { q: 'Di tích nào KHÔNG thuộc không gian Sa bàn Chiến khu Đ (tỷ lệ 1:20.000) tại huyện Vĩnh Cửu, Đồng Nai?', options: ['Địa đạo Suối Linh', 'Rừng Mã Đà', 'Vịnh Hạ Long', 'Bến đò Hiếu Liêm'], ans: 2, note: 'Chiến khu Đ gắn liền với Rừng Mã Đà, Hồ Trị An, Địa đạo Suối Linh, Sông Đồng Nai, Sông Bé và Bến đò Hiếu Liêm.' }
+            { q: 'Văn Miếu đầu tiên ở xứ Đàng Trong (Văn Miếu Trấn Biên, Đồng Nai) được chúa Nguyễn Phúc Chu sai xây dựng vào năm nào?', options: ['Năm 1698', 'Năm 1715', 'Năm 1765', 'Năm 1802'], ans: 1, note: 'Văn Miếu Trấn Biên được khởi dựng vào năm Ất Mùi (1715) dưới thời chúa Nguyễn Phúc Chu (17 năm sau khi Nguyễn Hữu Cảnh lập dinh Trấn Biên năm 1698).' },
+            { q: 'Tác giả nào đứng đầu nhóm “Gia Định Tam Gia” và viết bộ địa chí nổi tiếng “Gia Định Thành Thông Chí”?', options: ['Trịnh Hoài Đức', 'Bình Nguyên Lộc', 'Hoàng Văn Bổn', 'Lý Văn Sâm'], ans: 0, note: 'Danh nhân Trịnh Hoài Đức (1765–1825) đứng đầu Gia Định Tam Gia, là tác giả bộ Gia Định thành thông chí (6 quyển) và Cấn Trai thi tập.' },
+            { q: 'Hai câu thơ “Từ độ mang gươm đi mở cõi / Trời Nam thương nhớ đất Thăng Long” nằm trong bài thơ nào của Thi tướng Huỳnh Văn Nghệ?', options: ['Sông Đồng Nai', 'Chiến khu xanh', 'Nhớ Bắc', 'Bên bờ sông xanh'], ans: 2, note: 'Đây là hai câu trong khổ mở đầu bài thơ “Nhớ Bắc” của Huỳnh Văn Nghệ (nguyên tác gia đình công bố là “Từ độ... / Trời Nam...”).' },
+            { q: 'Dòng gốm mỹ nghệ nổi tiếng ở Đồng Nai gắn với Trường Mỹ nghệ Bản xứ Biên Hòa (1903) có sắc men đặc trưng nào?', options: ['Gốm hoa nâu', 'Men xanh đồng trổ bông (vert de Bienhoa)', 'Men ngọc Chu Đậu', 'Gốm đen không men'], ans: 1, note: 'Gốm Biên Hòa nổi tiếng với sắc men xanh đồng trổ bông (vert de Bienhoa) cùng kỹ thuật khắc chìm, chạm lộng tinh xảo.' },
+            { q: 'Tác phẩm “Kòn Trô” mở đầu cho dòng văn học đường rừng Nam Bộ là sáng tác của nhà văn nào?', options: ['Nguyễn Một', 'Khôi Vũ', 'Dương Tử Giang', 'Lý Văn Sâm'], ans: 3, note: 'Nhà văn Lý Văn Sâm (1921–2000) viết bản thảo “Kòn Trô” khoảng năm 1941–1942 và xuất bản thành sách năm 1949.' },
+            { q: 'Di tích nào KHÔNG thuộc không gian Sa bàn Chiến khu Đ tại Đồng Nai?', options: ['Địa đạo Suối Linh', 'Rừng Mã Đà', 'Vịnh Hạ Long', 'Bến đò Hiếu Liêm'], ans: 2, note: 'Chiến khu Đ gắn liền với Rừng Mã Đà, Hồ Trị An, Địa đạo Suối Linh, Sông Đồng Nai, Sông Bé và Bến đò Hiếu Liêm.' }
         ];
 
         const TOUR_ITINERARY = [
             { id: 'welcome', title: 'Chào mừng & Hướng dẫn tham quan', exhibitIdx: null, waypoints: [[1.3, 12.2]], face: [0, 14.5], speech: 'Xin chào quý khách! Tôi là Mai Anh, hướng dẫn viên Bảo Tàng Đồng Nai 3D. Tôi sẽ dẫn bạn tham quan 22 trạm: Sa bàn trung tâm, 6 lồng kính hiện vật, Bia Văn Miếu Trấn Biên và toàn bộ dãy tranh danh nhân Văn học.' },
-            { id: 'saban', title: 'Sa bàn Chiến khu Đ (1:20.000)', exhibitIdx: 14, waypoints: [[0, 4.6]], face: [0, 0], speech: 'Trạm đầu tiên là Sa bàn Quân sự - Lịch sử Chiến khu Đ tỷ lệ 1:20.000 tái hiện Rừng Mã Đà, Hồ Trị An, Sông Đồng Nai và tuyến giao liên phát sáng nối Trung ương Cục miền Nam, Khu ủy miền Đông, Địa đạo Suối Linh.' },
-            { id: 'case_1', title: 'Lồng kính 1: Gia Định Thành Thông Chí', exhibitIdx: 1, waypoints: [[-2.1, 7.2]], face: [-3.8, 7.2], speech: 'Lồng kính thứ nhất trưng bày bộ "Gia Định Thành Thông Chí" của Danh sĩ Trịnh Hoài Đức – bộ sử địa chí quý giá ghi chép về vùng đất Trấn Biên từ buổi đầu mở cõi.' },
-            { id: 'case_2', title: 'Lồng kính 2: Gốm Men Xanh Biên Hòa', exhibitIdx: 12, waypoints: [[2.1, 7.2]], face: [3.8, 7.2], speech: 'Đối diện là hiện vật Gốm Biên Hòa hơn 300 năm tuổi, nổi danh thế giới với sắc men xanh đồng trổ bông và kỹ thuật khắc trổ thủng từ đất phù sa sông Đồng Nai.' },
-            { id: 'case_3', title: 'Lồng kính 3: Bưởi Tân Triều', exhibitIdx: 11, waypoints: [[0, 4.5], [-5.6, 3.8], [-5.6, 0.2], [-11.8, 0.5]], face: [-14.0, 0.5], speech: 'Sang Cánh Tây là lồng kính Bưởi đường lá cam Cù lao Tân Triều (Vĩnh Cửu) – thức quả ngọt lành đã đi sâu vào ca dao, thơ ca xứ Biên Hòa.' },
-            { id: 'case_4', title: 'Lồng kính 4: Thi Tướng Chiến Khu Xanh', exhibitIdx: 2, waypoints: [[-5.6, 0.2], [-5.6, -5.6], [-3.8, -5.4]], face: [-3.8, -7.2], speech: 'Lồng kính thứ 4 giới thiệu ấn phẩm về Thi tướng Huỳnh Văn Nghệ – vị chỉ huy Chiến khu Đ vừa cầm súng giữ đất vừa viết nên những vần thơ hào sảng.' },
-            { id: 'case_5', title: 'Lồng kính 5: Kòn Trô (Lý Văn Sâm)', exhibitIdx: 3, waypoints: [[3.8, -5.4]], face: [3.8, -7.2], speech: 'Kế bên là bìa tập truyện ngắn "Kòn Trô" (1941) của nhà văn Lý Văn Sâm – tác phẩm đặt nền móng cho dòng văn học đường rừng Nam Bộ.' },
-            { id: 'case_6', title: 'Lồng kính 6: Sông Đồng Nai', exhibitIdx: 5, waypoints: [[5.6, -5.4], [5.6, -0.2], [11.8, 0.5]], face: [14.0, 0.5], speech: 'Lồng kính thứ 6 bên Cánh Đông tái hiện dòng Sông Đồng Nai – nguồn cảm hứng cho tiểu thuyết "Miền đất ven sông" của nhà văn Hoàng Văn Bổn.' },
-            { id: 'stele', title: 'Bia Văn Miếu Trấn Biên (1715)', exhibitIdx: 0, waypoints: [[5.6, 0.2], [5.6, -9.8], [0, -9.8]], face: [0, -12.5], speech: 'Trước mặt là Bia Đá Văn Miếu Trấn Biên dựng từ năm 1715 – Văn Miếu đầu tiên ở Nam Bộ với lời khắc bất hủ: "Hiền tài là nguyên khí của quốc gia".' },
-            { id: 'wall_n1', title: 'Danh nhân Trịnh Hoài Đức', exhibitIdx: 1, waypoints: [[-5.6, -9.8], [-5.6, -16.0], [-11.5, -16.0]], face: [-11.5, -18.55], speech: 'Bức tranh tường đầu tiên tôn vinh Danh nhân Trịnh Hoài Đức cùng bài thơ "Tức sự ở Trấn Biên" ngợi ca phố thị Cù lao Phố sầm uất.' },
-            { id: 'wall_n2', title: 'Thi tướng Huỳnh Văn Nghệ', exhibitIdx: 2, waypoints: [[-4.2, -16.0]], face: [-4.2, -18.55], speech: 'Chân dung Thi tướng Huỳnh Văn Nghệ với 4 câu thơ nổi tiếng: "Từ thuở mang gươm đi mở cõi / Ngàn năm thương nhớ đất Thăng Long".' },
-            { id: 'wall_n3', title: 'Nhà văn Lý Văn Sâm', exhibitIdx: 3, waypoints: [[4.2, -16.0]], face: [4.2, -18.55], speech: 'Chân dung Nhà văn Lý Văn Sâm (1921–2000), người giữ trọng trách Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam.' },
-            { id: 'wall_n4', title: 'Nhà văn Bình Nguyên Lộc', exhibitIdx: 4, waypoints: [[11.5, -16.0]], face: [11.5, -18.55], speech: 'Nhà văn Bình Nguyên Lộc (Tô Văn Tuấn) – tác giả tiểu thuyết "Đò dọc" và tập biên khảo quý giá "Thổ ngơi Đồng Nai".' },
-            { id: 'wall_e1', title: 'Nhà văn Dương Tử Giang', exhibitIdx: 6, waypoints: [[15.5, -15.5], [16.4, -10.5]], face: [18.55, -10.5], speech: 'Cánh Đông mở đầu bằng chân dung Nhà văn – Nhà báo liệt sĩ Dương Tử Giang, người hy sinh anh dũng trong cuộc phá khám Tân Hiệp năm 1956.' },
-            { id: 'wall_e2', title: 'Nhà văn Khôi Vũ', exhibitIdx: 8, waypoints: [[16.4, -2.5]], face: [18.55, -2.5], speech: 'Nhà văn Khôi Vũ – tác giả "Lời nguyền hai trăm năm" đạt Giải thưởng Hội Nhà văn Việt Nam năm 1990.' },
-            { id: 'wall_e3', title: 'Nhà văn nữ Thu Trân', exhibitIdx: 9, waypoints: [[16.4, 5.5]], face: [18.55, 5.5], speech: 'Nhà văn nữ Thu Trân với giọng văn dịu dàng, tinh tế qua tập truyện "Đường bong bóng bay" và tản văn "Mùa hoa bưởi ven sông".' },
-            { id: 'wall_e4', title: 'Nhà văn Nguyễn Một', exhibitIdx: 10, waypoints: [[16.4, 12.5]], face: [18.55, 12.5], speech: 'Nhà văn Nguyễn Một – tác giả tiểu thuyết "Từ giờ thứ sáu đến giờ thứ chín" mang thông điệp nhân văn sâu sắc.' },
-            { id: 'wall_w1', title: 'Rừng Già Mã Đà', exhibitIdx: 13, waypoints: [[16.0, 15.8], [-16.0, 15.8], [-16.4, 12.5]], face: [-18.55, 12.5], speech: 'Sang Cánh Tây là ảnh chụp Rừng nguyên sinh Mã Đà – cái nôi ra đời của những trang nhật ký và khúc tráng ca Chiến khu Đ.' },
-            { id: 'wall_w2', title: 'Hương Bưởi Tân Triều', exhibitIdx: 11, waypoints: [[-16.4, 5.5]], face: [-18.55, 5.5], speech: 'Bức tranh thứ 2 bên Cánh Tây tôn vinh sắc hoa bưởi trắng vườn Tân Triều trên trang thơ Đồng Nai.' },
-            { id: 'wall_w3', title: 'Ca Dao Sông Nước Đồng Nai', exhibitIdx: 7, waypoints: [[-16.4, -2.5]], face: [-18.55, -2.5], speech: 'Kho tàng ca dao dân gian miền Đông với câu hát bất hủ: "Đồng Nai gạo trắng nước trong / Ai đi đến đó lòng không muốn về".' },
-            { id: 'wall_w4', title: 'Nhà văn Hoàng Văn Bổn', exhibitIdx: 5, waypoints: [[-16.4, -10.5]], face: [-18.55, -10.5], speech: 'Nhà văn Hoàng Văn Bổn (1928–2006) – Giải thưởng Nhà nước về Văn học Nghệ thuật với "Miền đất ven sông".' },
-            { id: 'farewell', title: 'Kết thúc hành trình 22 trạm', exhibitIdx: null, waypoints: [[-15.5, -15.5], [-5.6, -15.5], [-5.6, 11.5], [0, 11.5]], face: [0, 14.5], speech: 'Chuyến tham quan 22 trạm đã hoàn thành! Bạn có thể bấm 🗺️ Bản đồ để dịch chuyển tới bất kỳ góc nào, hoặc thử ❓ Đố vui kiến thức Đồng Nai nhé!' }
+            { id: 'saban', title: 'Sa bàn Chiến khu Đ (1:20.000)', exhibitIdx: 14, waypoints: [[0, 4.6]], face: [0, 0], speech: 'Trạm đầu tiên là Sa bàn Quân sự - Lịch sử Chiến khu Đ tỷ lệ 1:20.000 tái hiện Rừng Mã Đà, Hồ Trị An, Sông Đồng Nai và tuyến giao liên nối Trung ương Cục miền Nam (1961–1962), Khu ủy miền Đông Nam Bộ (1962–1967), Địa đạo Suối Linh.' },
+            { id: 'case_1', title: 'Lồng kính 1: Gia Định Thành Thông Chí', exhibitIdx: 1, waypoints: [[-2.1, 7.2]], face: [-3.8, 7.2], speech: 'Lồng kính thứ nhất trưng bày bộ "Gia Định thành thông chí" của Danh nhân Trịnh Hoài Đức – bộ địa chí 6 quyển vô giá ghi chép lịch sử, địa lý, phong tục đất phương Nam.' },
+            { id: 'case_2', title: 'Lồng kính 2: Gốm Men Xanh Biên Hòa', exhibitIdx: 12, waypoints: [[2.1, 7.2]], face: [3.8, 7.2], speech: 'Đối diện là hiện vật Gốm Biên Hòa, nổi danh quốc tế với kỹ thuật khắc chìm, chạm lộng và sắc men xanh đồng trổ bông (vert de Bienhoa) gắn với Trường Mỹ nghệ Bản xứ Biên Hòa lập năm 1903.' },
+            { id: 'case_3', title: 'Lồng kính 3: Bưởi Tân Triều', exhibitIdx: 11, waypoints: [[0, 4.5], [-5.6, 3.8], [-5.6, 0.2], [-11.8, 0.5]], face: [-14.0, 0.5], speech: 'Sang Cánh Tây là lồng kính Bưởi đường lá cam Cù lao Tân Triều (nay thuộc phường Tân Triều, tỉnh Đồng Nai) – vùng đất đã đi vào thơ chữ Hán "Tân Triều đãi độ" của Trịnh Hoài Đức.' },
+            { id: 'case_4', title: 'Lồng kính 4: Thi Tướng Chiến Khu Xanh', exhibitIdx: 2, waypoints: [[-5.6, 0.2], [-5.6, -5.6], [-3.8, -5.4]], face: [-3.8, -7.2], speech: 'Lồng kính thứ 4 giới thiệu ấn phẩm về Thi tướng Huỳnh Văn Nghệ – Tư lệnh Khu 7, Anh hùng Lực lượng vũ trang nhân dân, tác giả bài thơ "Nhớ Bắc" nổi tiếng.' },
+            { id: 'case_5', title: 'Lồng kính 5: Kòn Trô (Lý Văn Sâm)', exhibitIdx: 3, waypoints: [[3.8, -5.4]], face: [3.8, -7.2], speech: 'Kế bên là bìa tập truyện ngắn "Kòn Trô" của nhà văn Lý Văn Sâm – tác phẩm tiêu biểu mở đầu cho dòng văn học đường rừng Nam Bộ.' },
+            { id: 'case_6', title: 'Lồng kính 6: Sông Đồng Nai', exhibitIdx: 5, waypoints: [[5.6, -5.4], [5.6, -0.2], [11.8, 0.5]], face: [14.0, 0.5], speech: 'Lồng kính thứ 6 bên Cánh Đông tái hiện dòng Sông Đồng Nai – mạch nguồn cảm hứng cho bộ tiểu thuyết sử thi 3 tập "Miền đất ven sông" của nhà văn Hoàng Văn Bổn.' },
+            { id: 'stele', title: 'Bia Văn Miếu Trấn Biên (1715)', exhibitIdx: 0, waypoints: [[5.6, 0.2], [5.6, -9.8], [0, -9.8]], face: [0, -12.5], speech: 'Trước mặt là Bia Văn Miếu Trấn Biên dựng từ năm 1715 theo lệnh chúa Nguyễn Phúc Chu – Văn Miếu đầu tiên ở Đàng Trong, khắc câu danh ngôn của Thân Nhân Trung (1484): "Hiền tài là nguyên khí của quốc gia".' },
+            { id: 'wall_n1', title: 'Danh nhân Trịnh Hoài Đức', exhibitIdx: 1, waypoints: [[-5.6, -9.8], [-5.6, -16.0], [-11.5, -16.0]], face: [-11.5, -18.55], speech: 'Bức tranh tường đầu tiên tôn vinh Danh nhân Trịnh Hoài Đức cùng bài thơ "Tân Triều đãi độ" trong Cấn Trai thi tập vịnh cảnh sông nước bến đò Tân Triều.' },
+            { id: 'wall_n2', title: 'Thi tướng Huỳnh Văn Nghệ', exhibitIdx: 2, waypoints: [[-4.2, -16.0]], face: [-4.2, -18.55], speech: 'Chân dung Thi tướng Huỳnh Văn Nghệ với những câu thơ hào sảng trong bài "Nhớ Bắc": "Từ độ mang gươm đi mở cõi / Trời Nam thương nhớ đất Thăng Long".' },
+            { id: 'wall_n3', title: 'Nhà văn Lý Văn Sâm', exhibitIdx: 3, waypoints: [[4.2, -16.0]], face: [4.2, -18.55], speech: 'Chân dung Nhà văn Lý Văn Sâm (1921–2000), người giữ trọng trách Tổng Thư ký Hội Văn nghệ Giải phóng miền Nam Việt Nam.' },
+            { id: 'wall_n4', title: 'Nhà văn Bình Nguyên Lộc', exhibitIdx: 4, waypoints: [[11.5, -16.0]], face: [11.5, -18.55], speech: 'Nhà văn Bình Nguyên Lộc (Tô Văn Tuấn) – tác giả tiểu thuyết "Đò dọc" (Giải thưởng Văn chương Toàn quốc 1959–1960) và tập biên khảo "Thổ ngơi Đồng Nai".' },
+            { id: 'wall_e1', title: 'Nhà văn Dương Tử Giang', exhibitIdx: 6, waypoints: [[15.5, -15.5], [16.4, -10.5]], face: [18.55, -10.5], speech: 'Cánh Đông mở đầu bằng chân dung Nhà văn – Nhà báo liệt sĩ Dương Tử Giang (1914–1956), người hy sinh anh dũng trong cuộc phá khám Tân Hiệp tại Biên Hòa.' },
+            { id: 'wall_e2', title: 'Nhà văn Khôi Vũ', exhibitIdx: 8, waypoints: [[16.4, -2.5]], face: [18.55, -2.5], speech: 'Nhà văn Khôi Vũ (Nguyễn Thái Hải, 1950–2026) – tác giả tiểu thuyết "Lời nguyền hai trăm năm" đạt Giải thưởng Hội Nhà văn Việt Nam năm 1990.' },
+            { id: 'wall_e3', title: 'Nhà văn nữ Thu Trân', exhibitIdx: 9, waypoints: [[16.4, 5.5]], face: [18.55, 5.5], speech: 'Nhà văn nữ Thu Trân (Nguyễn Thu Trân) – hội viên Hội Nhà văn Việt Nam sinh ra tại Biên Hòa, tác giả truyện dài nổi tiếng "Đường bong bóng bay".' },
+            { id: 'wall_e4', title: 'Nhà văn Nguyễn Một', exhibitIdx: 10, waypoints: [[16.4, 12.5]], face: [18.55, 12.5], speech: 'Nhà văn Nguyễn Một – tác giả tiểu thuyết "Từ giờ thứ sáu đến giờ thứ chín" đoạt Giải thưởng Hội Nhà văn Việt Nam năm 2023.' },
+            { id: 'wall_w1', title: 'Rừng Mã Đà – Chiến khu Đ', exhibitIdx: 13, waypoints: [[16.0, 15.8], [-16.0, 15.8], [-16.4, 12.5]], face: [-18.55, 12.5], speech: 'Sang Cánh Tây là ảnh khu rừng Mã Đà thuộc Di tích Chiến khu Đ – nơi gắn liền với những trang thơ chiến sĩ của Huỳnh Văn Nghệ trong tập "Bên bờ sông xanh".' },
+            { id: 'wall_w2', title: 'Làng Bưởi Tân Triều', exhibitIdx: 11, waypoints: [[-16.4, 5.5]], face: [-18.55, 5.5], speech: 'Bức tranh thứ 2 bên Cánh Tây giới thiệu làng bưởi Tân Triều có lịch sử trồng từ năm 1869 bên dòng sông Đồng Nai.' },
+            { id: 'wall_w3', title: 'Ca Dao Vùng Đất Đồng Nai', exhibitIdx: 7, waypoints: [[-16.4, -2.5]], face: [-18.55, -2.5], speech: 'Kho tàng ca dao dân gian miền Đông với câu hát quen thuộc: "Đồng Nai gạo trắng nước trong / Ai đi đến đó lòng không muốn về".' },
+            { id: 'wall_w4', title: 'Nhà văn Hoàng Văn Bổn', exhibitIdx: 5, waypoints: [[-16.4, -10.5]], face: [-18.55, -10.5], speech: 'Nhà văn Hoàng Văn Bổn (1930–2006) – Giải thưởng Nhà nước về Văn học Nghệ thuật (2007), tác giả bộ tiểu thuyết sử thi 3 tập "Miền đất ven sông".' },
+            { id: 'farewell', title: 'Kết thúc hành trình 22 trạm', exhibitIdx: null, waypoints: [[-15.5, -15.5], [-5.6, -15.5], [-5.6, 11.5], [0, 11.5]], face: [0, 14.5], speech: 'Chuyến tham quan 22 trạm đã hoàn thành! Bạn có thể bấm Bản đồ để dịch chuyển tới bất kỳ góc nào, hoặc thử Đố vui kiến thức Đồng Nai nhé!' }
         ];
 
         // --- BIẾN TOÀN CỤC ---
@@ -764,10 +862,98 @@
         const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
         const joystickInput = { x: 0, y: 0, active: false };
 
-        // --- TRÌNH PHÁT NHẠC DUY NHẤT "HELLO VIETNAM" & THANH ÂM LƯỢNG 0-100% ---
+        // --- TRÌNH PHÁT NHẠC HELLO VIETNAM + TỰ NHỚ FILE TRONG INDEXEDDB + ÂM LƯỢNG 0-100% ---
         let musicPlaying = false;
         let musicVolume = 75;
         let musicMuted = false;
+        let cachedAudioObjectUrl = null;
+        let hasCachedLocalMusic = false;
+
+        function openAudioCacheDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
+                const req = indexedDB.open('DongNaiMuseumAudioDB', 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks');
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveCachedAudioBlob(blob) {
+            try {
+                const db = await openAudioCacheDB();
+                const tx = db.transaction('tracks', 'readwrite');
+                tx.objectStore('tracks').put(blob, 'hello_vietnam');
+            } catch (e) {}
+        }
+
+        async function loadCachedAudioBlob() {
+            try {
+                const db = await openAudioCacheDB();
+                return await new Promise((resolve) => {
+                    const tx = db.transaction('tracks', 'readonly');
+                    const req = tx.objectStore('tracks').get('hello_vietnam');
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => resolve(null);
+                });
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function initAudioSourceFromCache() {
+            const audioEl = document.getElementById('bgm-audio');
+            if (!audioEl) return;
+            const blob = await loadCachedAudioBlob();
+            if (blob) {
+                if (cachedAudioObjectUrl) URL.revokeObjectURL(cachedAudioObjectUrl);
+                cachedAudioObjectUrl = URL.createObjectURL(blob);
+                audioEl.src = cachedAudioObjectUrl;
+                hasCachedLocalMusic = true;
+            }
+        }
+
+        function setMusicPlayingUI(playing) {
+            musicPlaying = playing;
+            const btn = document.getElementById('btn-music');
+            const widget = document.getElementById('music-widget');
+            if (btn) btn.classList.toggle('active', playing);
+            if (widget) widget.classList.toggle('music-playing', playing);
+        }
+
+        function triggerMusicFilePicker() {
+            const inp = document.getElementById('bgm-file-input');
+            if (inp) inp.click();
+        }
+
+        async function handleLocalMusicSelected(ev) {
+            const file = ev.target.files && ev.target.files[0];
+            if (!file) return;
+            const audioEl = document.getElementById('bgm-audio');
+            if (!audioEl) return;
+
+            if (cachedAudioObjectUrl) URL.revokeObjectURL(cachedAudioObjectUrl);
+            cachedAudioObjectUrl = URL.createObjectURL(file);
+            audioEl.src = cachedAudioObjectUrl;
+            audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
+            hasCachedLocalMusic = true;
+            await saveCachedAudioBlob(file);
+
+            const pickBtn = document.getElementById('btn-pick-music');
+            if (pickBtn) pickBtn.classList.add('hidden');
+
+            audioEl.play().then(() => {
+                setMusicPlayingUI(true);
+                showSystemToast(`🎵 Đang phát & đã lưu: ${file.name}`);
+            }).catch(() => {
+                setMusicPlayingUI(false);
+                showSystemToast('⚠️ Không thể phát tệp âm thanh vừa chọn.');
+            });
+            ev.target.value = '';
+        }
 
         function updateVolumeUI() {
             const effectiveVol = musicMuted ? 0 : musicVolume;
@@ -809,17 +995,30 @@
             if (document.activeElement) document.activeElement.blur();
         }
 
+        function autoStartMusicOnEnter() {
+            const audioEl = document.getElementById('bgm-audio');
+            if (!audioEl || musicPlaying) return;
+            audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
+            audioEl.play().then(() => {
+                setMusicPlayingUI(true);
+                const pickBtn = document.getElementById('btn-pick-music');
+                if (pickBtn) pickBtn.classList.add('hidden');
+            }).catch(() => {
+                setMusicPlayingUI(false);
+                if (!hasCachedLocalMusic) {
+                    const pickBtn = document.getElementById('btn-pick-music');
+                    if (pickBtn) pickBtn.classList.remove('hidden');
+                }
+            });
+        }
+
         function toggleAmbientMusic() {
-            const btn = document.getElementById('btn-music');
-            const widget = document.getElementById('music-widget');
             const audioEl = document.getElementById('bgm-audio');
             if (!audioEl) return;
 
             if (musicPlaying) {
-                musicPlaying = false;
                 audioEl.pause();
-                btn.classList.remove('active');
-                widget.classList.remove('music-playing');
+                setMusicPlayingUI(false);
                 showSystemToast('⏸ Đã tạm dừng nhạc: Hello Vietnam');
                 if (document.activeElement) document.activeElement.blur();
                 return;
@@ -827,15 +1026,15 @@
 
             audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
             audioEl.play().then(() => {
-                musicPlaying = true;
-                btn.classList.add('active');
-                widget.classList.add('music-playing');
+                setMusicPlayingUI(true);
+                const pickBtn = document.getElementById('btn-pick-music');
+                if (pickBtn) pickBtn.classList.add('hidden');
                 showSystemToast(`🎵 Đang phát: Hello Vietnam (${musicMuted ? 0 : musicVolume}%)`);
             }).catch(() => {
-                musicPlaying = false;
-                btn.classList.remove('active');
-                widget.classList.remove('music-playing');
-                showSystemToast('⚠️ Hãy đặt file "hello-vietnam.mp3" cùng thư mục để phát nhạc!');
+                setMusicPlayingUI(false);
+                const pickBtn = document.getElementById('btn-pick-music');
+                if (pickBtn) pickBtn.classList.remove('hidden');
+                showSystemToast('📂 Không thấy file hello-vietnam.mp3! Bấm "📂 Chọn MP3" (chỉ chọn 1 lần).');
             });
             if (document.activeElement) document.activeElement.blur();
         }
@@ -844,7 +1043,7 @@
             const el = document.getElementById('system-toast');
             document.getElementById('system-toast-text').textContent = msg;
             el.style.opacity = '1'; clearTimeout(el._t);
-            el._t = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+            el._t = setTimeout(() => { el.style.opacity = '0'; }, 3000);
         }
 
         window.onload = async function () {
@@ -856,6 +1055,7 @@
                 }
             } catch (e) {}
             updateVolumeUI();
+            await initAudioSourceFromCache();
 
             try {
                 await Promise.all([
@@ -1167,6 +1367,7 @@
             const hint = document.getElementById('desktop-hint'); hint.classList.remove('hidden'); hint.classList.add('sm:flex');
             playerState.position.set(0, 0, 14.5); playerState.rotationY = Math.PI;
             cameraState.yaw = 0; cameraState.pitch = 0.22; cameraState.distance = 5.0;
+            autoStartMusicOnEnter();
             if (selectedEntryMode === 'guided') { guideState.collapsed = window.innerWidth < 640; startGuidedTour(0); }
             else stopGuidedTour();
             if (document.activeElement) document.activeElement.blur(); window.focus();
@@ -1376,7 +1577,6 @@
                 const pl = new THREE.PointLight(0xffeed4, idx === 0 ? 1.15 : 0.6, 24, 1.4); pl.position.set(lx, ly, lz); scene.add(pl); galleryLights.push(pl);
             });
 
-            // Hạt bụi vàng lấp lánh dưới ánh sáng giếng trời
             const dustCount = 220;
             const dustGeo = new THREE.BufferGeometry();
             const dustPos = new Float32Array(dustCount * 3);
@@ -1517,19 +1717,19 @@
                 else { ctx.fillStyle = '#fde68a'; ctx.font = '600 18px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(fail ? 'Chạm hoặc nhấn [E] xem ảnh' : 'Đang tải ảnh tư liệu...', px + pw / 2, py + ph / 2); }
                 ctx.strokeStyle = '#d97706'; ctx.lineWidth = 5; ctx.strokeRect(px, py, pw, ph);
                 ctx.fillStyle = '#451a03'; ctx.fillRect(68, 474, 310, 86); ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2; ctx.strokeRect(72, 478, 302, 78);
-                ctx.fillStyle = '#fde68a'; ctx.font = '700 18px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
-                wrapCanvasText(ctx, exhibit.author, 223, 506, 286, 24);
+                ctx.fillStyle = '#fde68a'; ctx.font = '700 17px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
+                wrapCanvasText(ctx, exhibit.author, 223, 504, 286, 22);
                 ctx.strokeStyle = 'rgba(180,83,9,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(410, 80); ctx.lineTo(410, 660); ctx.stroke();
                 ctx.textAlign = 'left'; ctx.fillStyle = '#991b1b'; ctx.font = '700 21px "Be Vietnam Pro", sans-serif';
                 ctx.fillText(`✦ ${exhibit.badge.toUpperCase()} • #${String(indexNumber).padStart(2, '0')}`, 442, 112);
-                ctx.fillStyle = '#451a03'; ctx.font = '700 38px "Merriweather", serif';
-                const ay = wrapCanvasText(ctx, exhibit.title, 442, 174, 650, 48);
+                ctx.fillStyle = '#451a03'; ctx.font = '700 36px "Merriweather", serif';
+                const ay = wrapCanvasText(ctx, exhibit.title, 442, 174, 650, 46);
                 ctx.strokeStyle = 'rgba(180,83,9,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(442, ay + 4); ctx.lineTo(1060, ay + 4); ctx.stroke();
-                ctx.fillStyle = '#29170f'; ctx.font = 'italic 26px "Merriweather", serif';
-                wrapCanvasText(ctx, exhibit.wallPreview, 442, ay + 56, 645, 42);
+                ctx.fillStyle = '#29170f'; ctx.font = 'italic 24px "Merriweather", serif';
+                wrapCanvasText(ctx, exhibit.wallPreview, 442, ay + 52, 645, 38);
                 ctx.fillStyle = '#7c2d12'; ctx.fillRect(68, 636, 1016, 64);
                 ctx.fillStyle = '#fef3c7'; ctx.font = '600 22px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText('Chạm trực tiếp hoặc nhấn [E] để xem ảnh tư liệu & toàn văn tác phẩm', 576, 676);
+                ctx.fillText('Chạm trực tiếp hoặc nhấn [E] để xem ảnh tư liệu & trích dẫn chính xác', 576, 676);
             }
             render(null, false);
             const tex = new THREE.CanvasTexture(c); tex.anisotropy = maxAnisotropy; tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1572,7 +1772,7 @@
             ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.font = '700 30px "Merriweather", serif'; ctx.fillText('VĂN MIẾU TRẤN BIÊN', 256, 110);
             ctx.font = '600 20px "Be Vietnam Pro", sans-serif'; ctx.fillStyle = '#f59e0b'; ctx.fillText('KHỞI DỰNG NĂM ẤT MÙI (1715)', 256, 152);
             ctx.fillStyle = '#fef3c7'; ctx.font = '700 32px "Merriweather", serif'; wrapCanvasText(ctx, '“HIỀN TÀI LÀ NGUYÊN KHÍ\nCỦA QUỐC GIA”', 256, 290, 420, 50);
-            ctx.fillStyle = '#cbd5e1'; ctx.font = 'italic 22px "Merriweather", serif'; wrapCanvasText(ctx, 'Trấn Biên văn hiến ngàn năm,\nSông Đồng Nai chở nặng hồn thơ,\nLưu danh tiền nhân mở cõi phương Nam.', 256, 470, 420, 38);
+            ctx.fillStyle = '#cbd5e1'; ctx.font = 'italic 20px "Merriweather", serif'; wrapCanvasText(ctx, '(Trích văn bia Thân Nhân Trung, 1484)\n\nVăn Miếu đầu tiên ở xứ Đàng Trong,\ndựng theo lệnh chúa Nguyễn Phúc Chu.', 256, 460, 420, 36);
             const t = new THREE.CanvasTexture(c); t.anisotropy = maxAnisotropy; return t;
         }
 
@@ -1686,7 +1886,7 @@
                 let t = l2 === 0 ? 0 : ((px - x1) * dx + (pz - z1) * dz) / l2; t = Math.max(0, Math.min(1, t));
                 return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
             }
-            function distPoly(px, pz, pts) { let m = Infinity; for (let i = 0; i < pts.length - 1; i++) m = Math.min(m, distSeg(px, pz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; }
+            function distPoly(px, pz, pts) { let m = Infinity; for (let i = 0 ; i < pts.length - 1; i++) m = Math.min(m, distSeg(px, pz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; }
             const R_DN_E = [[47, -14], [38, -7], [34, 2], [35, 11], [29, 19], [20, 23], [12, 20]], R_DN_SW = [[-6, 23], [-14, 28], [-25, 27], [-34, 34], [-47, 37]];
             const R_SB = [[-48, 28], [-38, 29], [-29, 27]], R_MD = [[-28, -41], [-32, -28], [-27, -16], [-33, -4], [-35, 9], [-29, 22]];
             const S_SL = [[-5, -20], [-2, -10], [-3, 0], [0, 8]], S_SN = [[14, -18], [8, -11], [4, -4], [2, 6]];
@@ -1883,7 +2083,6 @@
                 scene.add(bg); colliders.push({ minX: bx - 1.55, maxX: bx + 1.55, minZ: bz - 0.48, maxZ: bz + 0.48 });
             });
 
-            // Đèn lồng có mũ vàng & tua rua đỏ sang trọng
             [[-7.0, -6.2], [7.0, -6.2], [-7.0, 6.2], [7.0, 6.2], [-14.0, -14.0], [14.0, -14.0], [-14.0, 14.0], [14.0, 14.0]].forEach(([lx, lz]) => {
                 const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 8), woodFrameMat); cord.position.set(lx, MUSEUM_CONFIG.wallHeight - 0.75, lz); scene.add(cord);
                 const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.08, 16), goldFrameMat); capTop.position.set(lx, MUSEUM_CONFIG.wallHeight - 1.24, lz); scene.add(capTop);
@@ -2164,16 +2363,19 @@
                 document.getElementById('modal-badge').textContent = ex.badge; document.getElementById('modal-title').textContent = ex.title;
                 document.getElementById('modal-author').textContent = ex.author; document.getElementById('modal-visual-caption').textContent = ex.caption;
                 document.getElementById('modal-bio-heading').textContent = 'Thông tin Sa bàn Lịch sử'; document.getElementById('modal-bio').textContent = ex.bio;
-                document.getElementById('modal-work-heading').textContent = ex.workHeading; document.getElementById('modal-fulltext').textContent = ex.fullText;
+                document.getElementById('modal-work-heading').textContent = ex.workHeading;
+                document.getElementById('modal-source-type').textContent = ex.workSourceType || 'Tư liệu di tích lịch sử';
+                document.getElementById('modal-fulltext').textContent = ex.fullText;
                 geoEl.classList.add('hidden');
             } else {
                 const loc = SA_BAN_LOCATIONS[idx];
                 document.getElementById('modal-badge').textContent = `Sa Bàn Chiến Khu Đ • ${loc.category}`;
                 document.getElementById('modal-title').textContent = loc.name; document.getElementById('modal-author').textContent = 'Điểm di tích trên Sa bàn Trung tâm';
                 document.getElementById('modal-visual-caption').textContent = loc.name; document.getElementById('modal-bio-heading').textContent = 'Lịch sử hình thành & Vai trò';
-                document.getElementById('modal-bio').textContent = loc.description; document.getElementById('modal-work-heading').textContent = 'Tư liệu địa danh Chiến khu Đ';
-                document.getElementById('modal-fulltext').textContent = `“${loc.name}” là một trong 11 tọa độ lịch sử – thủy văn tiêu biểu được phục dựng trên Sa bàn Chiến khu Đ, góp phần làm nên truyền thống “Miền Đông gian lao mà anh dũng” của quân và dân Đồng Nai.`;
-                geoEl.textContent = `📍 Vị trí địa lý trên sa bàn: ${loc.geo}`; geoEl.classList.remove('hidden');
+                document.getElementById('modal-bio').textContent = loc.description; document.getElementById('modal-work-heading').textContent = 'Ghi chú tư liệu địa danh';
+                document.getElementById('modal-source-type').textContent = 'Tư liệu di tích lịch sử';
+                document.getElementById('modal-fulltext').textContent = `“${loc.name}” là một trong 11 địa danh lịch sử – thủy văn tiêu biểu gắn liền với căn cứ địa Chiến khu Đ và vùng đất Đồng Nai – miền Đông Nam Bộ.`;
+                geoEl.textContent = `📍 Vị trí địa lý: ${loc.geo}`; geoEl.classList.remove('hidden');
             }
         }
         function openNearestExhibit() {
@@ -2188,7 +2390,9 @@
                 document.getElementById('modal-badge').textContent = ex.badge; document.getElementById('modal-title').textContent = ex.title;
                 document.getElementById('modal-author').textContent = ex.author; document.getElementById('modal-visual-caption').textContent = ex.caption;
                 document.getElementById('modal-bio-heading').textContent = 'Thông tin Tác giả & Sự nghiệp Văn chương'; document.getElementById('modal-bio').textContent = ex.bio;
-                document.getElementById('modal-work-heading').textContent = ex.workHeading; document.getElementById('modal-fulltext').textContent = ex.fullText;
+                document.getElementById('modal-work-heading').textContent = ex.workHeading;
+                document.getElementById('modal-source-type').textContent = ex.workSourceType || 'Tư liệu xác thực';
+                document.getElementById('modal-fulltext').textContent = ex.fullText;
                 setModalImageWithFallback(document.getElementById('modal-visual-img'), buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl, ex.portraitExtraUrl));
                 if (ex.artifactUrl) {
                     artBox.classList.remove('hidden'); document.getElementById('modal-artifact-caption').textContent = ex.artifactCaption || 'Hiện vật trưng bày trong lồng kính';
