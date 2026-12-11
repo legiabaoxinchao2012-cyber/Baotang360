@@ -26,17 +26,17 @@
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(254, 243, 199, 0.12);
         }
         .heritage-btn {
-            background: rgba(30, 17, 11, 0.85);
+            background: rgba(30, 17, 11, 0.86);
             border: 1px solid rgba(217, 179, 108, 0.35);
             transition: all 0.2s ease;
         }
         .heritage-btn:hover {
-            background: rgba(217, 179, 108, 0.24);
+            background: rgba(88, 52, 24, 0.92);
             border-color: rgba(251, 191, 36, 0.78);
             transform: translateY(-1px);
         }
         .heritage-btn.active {
-            background: linear-gradient(135deg, rgba(180, 83, 9, 0.72), rgba(153, 27, 27, 0.72));
+            background: linear-gradient(135deg, rgba(180, 83, 9, 0.85), rgba(153, 27, 27, 0.85));
             border-color: rgba(253, 224, 71, 0.92);
             color: #fef08a;
             box-shadow: 0 0 14px rgba(245, 158, 11, 0.32);
@@ -48,11 +48,7 @@
         }
         .ornate-corner { position: relative; }
         .ornate-corner::before, .ornate-corner::after {
-            content: '❖';
-            position: absolute;
-            color: rgba(251, 191, 36, 0.55);
-            font-size: 11px;
-            pointer-events: none;
+            content: '❖'; position: absolute; color: rgba(251, 191, 36, 0.55); font-size: 11px; pointer-events: none;
         }
         .ornate-corner::before { top: 8px; left: 10px; }
         .ornate-corner::after { top: 8px; right: 10px; }
@@ -75,33 +71,16 @@
         }
 
         input[type="range"].heritage-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            height: 6px;
-            border-radius: 999px;
-            outline: none;
-            cursor: pointer;
+            -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; outline: none; cursor: pointer;
             background: linear-gradient(to right, #fbbf24 0%, #f59e0b 75%, rgba(255,255,255,0.18) 75%, rgba(255,255,255,0.18) 100%);
         }
         input[type="range"].heritage-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #fef08a;
-            border: 2px solid #b45309;
-            box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
-            transition: transform 0.15s ease;
+            -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+            background: #fef08a; border: 2px solid #b45309; box-shadow: 0 0 8px rgba(251, 191, 36, 0.75); transition: transform 0.15s ease;
         }
         input[type="range"].heritage-slider::-webkit-slider-thumb:hover { transform: scale(1.18); }
         input[type="range"].heritage-slider::-moz-range-thumb {
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            background: #fef08a;
-            border: 2px solid #b45309;
-            box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+            width: 14px; height: 14px; border-radius: 50%; background: #fef08a; border: 2px solid #b45309; box-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
         }
 
         .eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
@@ -109,10 +88,7 @@
         .music-playing .eq-bar:nth-child(1) { animation: eqBounce 0.75s infinite ease-in-out; }
         .music-playing .eq-bar:nth-child(2) { animation: eqBounce 0.55s infinite ease-in-out 0.15s; }
         .music-playing .eq-bar:nth-child(3) { animation: eqBounce 0.85s infinite ease-in-out 0.3s; }
-        @keyframes eqBounce {
-            0%, 100% { height: 3px; }
-            50% { height: 12px; }
-        }
+        @keyframes eqBounce { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
         #joystick-zone {
             position: fixed; bottom: 20px; left: 20px; width: 96px; height: 96px;
@@ -135,20 +111,15 @@
 </head>
 <body class="text-amber-50">
 
-    <!-- 3D Viewport -->
     <div id="canvas-container"></div>
+    <audio id="bgm-audio" src="Hello%20Vietnam.mp3" loop preload="auto"></audio>
 
-    <!-- Nhạc nền Hello Vietnam (tự tìm hello-vietnam.mp3 cùng thư mục hoặc file đã lưu trong trình duyệt) -->
-    <audio id="bgm-audio" src="hello-vietnam.mp3" loop preload="auto"></audio>
-
-    <!-- Màn hình chờ -->
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#140c08] transition-opacity duration-500">
         <div class="w-14 h-14 border-4 border-amber-400/20 border-t-amber-400 rounded-full animate-spin mb-4 shadow-[0_0_24px_rgba(245,158,11,0.3)]"></div>
         <h2 class="font-literary text-base sm:text-xl font-bold gold-title tracking-wide">Đang kiến tạo Bảo Tàng Đồng Nai 3D...</h2>
         <p class="text-xs text-amber-100/70 mt-1.5">Đang tải không gian Văn Miếu Trấn Biên, Sa bàn Chiến khu Đ &amp; tư liệu ảnh thật</p>
     </div>
 
-    <!-- MÀN HÌNH CHỌN NHÂN VẬT & HÌNH THỨC THAM QUAN -->
     <div id="character-select-screen" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
         <div class="text-center pointer-events-auto max-w-2xl w-full mx-auto heritage-panel ornate-corner rounded-2xl px-6 py-3 sm:px-8 sm:py-4">
             <p class="text-[10px] sm:text-xs uppercase tracking-[0.22em] text-amber-400 font-semibold">
@@ -202,7 +173,6 @@
         </div>
     </div>
 
-    <!-- HUD TRÊN CÙNG -->
     <div id="museum-hud" class="hidden fixed top-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
         <div class="heritage-panel rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 pointer-events-auto flex items-center gap-2 min-w-0">
             <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-red-700 to-amber-600 flex items-center justify-center border border-amber-300/40 shrink-0 shadow">
@@ -220,7 +190,6 @@
         </div>
 
         <div class="flex items-center gap-1 sm:gap-1.5 pointer-events-auto overflow-x-auto max-w-[72vw] sm:max-w-none pb-0.5">
-            <!-- BỘ ĐIỀU KHIỂN NHẠC HELLO VIETNAM + ÂM LƯỢNG 0-100% -->
             <div id="music-widget" class="heritage-panel rounded-xl px-1.5 py-1 flex items-center gap-1.5 shrink-0 border-amber-400/45">
                 <button type="button" onclick="toggleAmbientMusic()" id="btn-music" class="heritage-btn px-2 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1.5" title="Phát / Tạm dừng bài Hello Vietnam">
                     <span>🎵</span>
@@ -231,7 +200,6 @@
                     </span>
                     <span class="hidden xl:inline text-amber-100">Hello Vietnam</span>
                 </button>
-                  
                 <div class="h-4 w-px bg-amber-400/25"></div>
                 <button type="button" onclick="toggleMuteMusic()" id="btn-mute" class="px-1 py-0.5 rounded text-xs hover:bg-white/10 transition" title="Bật / Tắt tiếng">🔊</button>
                 <input type="range" id="volume-slider" min="0" max="100" value="75" oninput="setMusicVolume(this.value)" class="heritage-slider w-14 sm:w-20" title="Điều chỉnh âm lượng (0% - 100%)">
@@ -247,10 +215,10 @@
             <button type="button" onclick="openQuizModal()" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-amber-200 shrink-0" title="Đố vui Văn học Đồng Nai">
                 ❓ <span class="hidden md:inline">Đố vui</span>
             </button>
-            <button type="button" onclick="cycleLightingMode()" id="btn-light-cycle" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-medium shrink-0" title="Đổi ánh sáng: Ngày / Hoàng hôn / Đêm">
+            <button type="button" onclick="cycleLightingMode()" id="btn-light-cycle" class="heritage-panel heritage-btn px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] font-medium text-amber-100 shrink-0" title="Đổi ánh sáng: Ngày / Hoàng hôn / Đêm">
                 <span id="light-icon">☀️</span> <span id="light-label" class="hidden lg:inline">Ban ngày</span>
             </button>
-            <button type="button" onclick="toggleCameraView()" id="btn-cam-mode" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-[11px] font-medium shrink-0" title="Đổi góc nhìn Thứ 1 / Thứ 3">
+            <button type="button" onclick="toggleCameraView()" id="btn-cam-mode" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-[11px] font-medium text-amber-100 shrink-0" title="Đổi góc nhìn Thứ 1 / Thứ 3">
                 👁️ <span id="cam-mode-text" class="hidden lg:inline">Góc nhìn 3</span>
             </button>
             <button type="button" onclick="captureMuseumPhoto()" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-[11px] font-medium shrink-0" title="Chụp ảnh kỷ niệm 3D">
@@ -262,7 +230,6 @@
         </div>
     </div>
 
-    <!-- HỘP THOẠI HDV -->
     <div id="tour-guide-panel" class="hidden fixed top-[58px] left-2.5 right-2.5 sm:top-auto sm:bottom-4 sm:left-4 sm:right-auto sm:w-[370px] z-30 heritage-panel rounded-2xl border-teal-400/50 transition-all duration-200">
         <div id="guide-compact-bar" class="hidden px-3 py-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0 cursor-pointer flex-1" onclick="setGuideCollapsed(false)">
@@ -280,7 +247,7 @@
                 <button type="button" onclick="toggleTourPause()" id="btn-compact-pause" class="heritage-btn px-2 py-1 rounded-lg text-[11px]">⏸</button>
                 <button type="button" onclick="nextTourStation()" class="heritage-btn active px-2 py-1 rounded-lg text-[11px]">⏭</button>
                 <button type="button" id="btn-compact-detail" onclick="openGuideStationExhibit()" class="hidden px-2 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]">📖</button>
-                <button type="button" onclick="setGuideCollapsed(false)" class="heritage-btn px-2 py-1 rounded-lg text-[11px] text-teal-200" title="Mở rộng lời thuyết minh">⤢</button>
+                <button type="button" onclick="setGuideCollapsed(false)" class="heritage-btn px-2 py-1 rounded-lg text-[11px] text-teal-200" title="Mở rộng">⤢</button>
                 <button type="button" onclick="stopGuidedTour()" class="heritage-btn px-2 py-1 rounded-lg text-[11px] text-red-300" title="Tắt HDV">✕</button>
             </div>
         </div>
@@ -299,7 +266,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="setGuideCollapsed(true)" class="text-[11px] px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-teal-200" title="Thu gọn thanh nhỏ">▾</button>
+                    <button type="button" onclick="setGuideCollapsed(true)" class="text-[11px] px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-teal-200" title="Thu gọn">▾</button>
                     <button type="button" onclick="stopGuidedTour()" class="text-[11px] px-2 py-1 rounded-lg bg-white/10 hover:bg-red-700/60 text-amber-100/85" title="Tự đi">✕</button>
                 </div>
             </div>
@@ -321,36 +288,24 @@
         </div>
     </div>
 
-    <!-- Gợi ý phím tắt (PC) -->
     <div id="desktop-hint" class="hidden fixed bottom-3 right-3 z-20 heritage-panel rounded-xl px-3 py-1.5 text-[11px] text-amber-100/80 gap-2.5 pointer-events-none">
-        <span><strong class="text-amber-300">WASD</strong> Đi</span>
-        <span>•</span>
-        <span><strong class="text-amber-300">Shift</strong> Chạy</span>
-        <span>•</span>
-        <span><strong class="text-amber-300">E</strong> hoặc <strong class="text-amber-300">Click tranh</strong> để xem</span>
+        <span><strong class="text-amber-300">WASD</strong> Đi</span><span>•</span><span><strong class="text-amber-300">Shift</strong> Chạy</span><span>•</span><span><strong class="text-amber-300">E</strong> hoặc <strong class="text-amber-300">Click tranh</strong> để xem</span>
     </div>
 
-    <!-- Thông báo tương tác khi lại gần -->
     <div id="proximity-toast" onclick="openNearestExhibit()" class="fixed bottom-24 sm:bottom-12 left-1/2 -translate-x-1/2 z-20 cursor-pointer transition-all duration-200 opacity-0 translate-y-4 pointer-events-none">
         <div class="heritage-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 border-amber-400/65 hover:border-amber-300 shadow-2xl">
             <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs">E</span>
-            <div>
-                <p id="toast-title" class="font-literary text-xs font-bold text-amber-100">Tên tác phẩm</p>
-                <p id="toast-desc" class="text-[10px] text-amber-200/85">Nhấn E hoặc chạm để xem chi tiết</p>
-            </div>
+            <div><p id="toast-title" class="font-literary text-xs font-bold text-amber-100">Tên tác phẩm</p><p id="toast-desc" class="text-[10px] text-amber-200/85">Nhấn E hoặc chạm để xem chi tiết</p></div>
         </div>
     </div>
 
-    <!-- Thông báo nhanh hệ thống -->
     <div id="system-toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300">
         <div class="heritage-panel rounded-full px-4 py-2 text-xs font-semibold text-amber-200 border-amber-400/60 shadow-xl" id="system-toast-text"></div>
     </div>
 
-    <!-- MODAL CHI TIẾT HIỆN VẬT / TÁC GIẢ / SA BÀN -->
     <div id="exhibit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-sm">
         <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-4xl w-full rounded-2xl sm:rounded-3xl shadow-2xl border-2 border-[#b45309]/50 overflow-hidden relative flex flex-col max-h-[90vh]">
             <div class="h-2 bg-gradient-to-r from-red-800 via-amber-500 to-teal-700 shrink-0"></div>
-
             <div class="px-4 sm:px-6 pt-4 pb-3 border-b border-amber-900/15 flex items-start justify-between gap-3 shrink-0 bg-[#fbf3e1]">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -365,32 +320,22 @@
                     <button type="button" onclick="closeExhibitModal()" class="w-8 h-8 rounded-full bg-amber-900/10 hover:bg-amber-900/20 flex items-center justify-center text-[#451a03] font-bold">✕</button>
                 </div>
             </div>
-
             <div class="p-4 sm:p-6 overflow-y-auto literary-scroll space-y-4">
                 <div id="saban-points-nav" class="hidden">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-900/80 mb-2">
-                        11 Điểm di tích &amp; thủy văn trên Sa bàn Chiến khu Đ:
-                    </p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-900/80 mb-2">11 Điểm di tích &amp; thủy văn trên Sa bàn Chiến khu Đ:</p>
                     <div id="saban-chips" class="flex flex-wrap gap-1.5"></div>
                 </div>
-
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                     <div class="md:col-span-4 flex flex-col items-center space-y-3">
                         <div class="w-full max-w-[230px]">
-                            <div class="w-full rounded-xl overflow-hidden border-4 border-[#92400e]/40 shadow-lg bg-[#29170f]">
-                                <img id="modal-visual-img" src="" alt="Hình ảnh tư liệu" class="w-full max-h-[260px] block object-cover object-top" />
-                            </div>
+                            <div class="w-full rounded-xl overflow-hidden border-4 border-[#92400e]/40 shadow-lg bg-[#29170f]"><img id="modal-visual-img" src="" alt="Hình ảnh tư liệu" class="w-full max-h-[260px] block object-cover object-top" /></div>
                             <p id="modal-visual-caption" class="text-[11px] text-center font-medium text-[#78350f] mt-1.5 italic">Ảnh tư liệu</p>
                         </div>
-
                         <div id="modal-artifact-box" class="hidden w-full max-w-[230px]">
-                            <div class="w-full rounded-xl overflow-hidden border-2 border-[#b45309]/50 shadow-md bg-[#29170f]">
-                                <img id="modal-artifact-img" src="" alt="Hiện vật trưng bày" class="w-full max-h-[175px] block object-cover" />
-                            </div>
+                            <div class="w-full rounded-xl overflow-hidden border-2 border-[#b45309]/50 shadow-md bg-[#29170f]"><img id="modal-artifact-img" src="" alt="Hiện vật trưng bày" class="w-full max-h-[175px] block object-cover" /></div>
                             <p id="modal-artifact-caption" class="text-[11px] text-center font-medium text-[#991b1b] mt-1">Hiện vật trưng bày</p>
                         </div>
                     </div>
-
                     <div class="md:col-span-8 space-y-3">
                         <div class="bg-amber-900/5 border border-amber-900/15 rounded-xl p-3.5 sm:p-4">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-[#991b1b] mb-1.5">📜 <span id="modal-bio-heading">Thông tin Tác giả &amp; Sự nghiệp</span></h3>
@@ -399,7 +344,6 @@
                         <p id="modal-geo" class="hidden text-xs bg-teal-900/10 text-teal-950 rounded-xl px-3.5 py-2 border border-teal-900/20 font-medium"></p>
                     </div>
                 </div>
-
                 <div class="bg-[#f5ebd6] border-2 border-[#b45309]/30 rounded-xl p-4 sm:p-5 shadow-inner">
                     <div class="flex items-center justify-between gap-2 border-b border-amber-900/15 pb-2 mb-3">
                         <h3 id="modal-work-heading" class="font-literary font-bold text-sm sm:text-base text-[#7c2d12]">Tư liệu tác phẩm tiêu biểu</h3>
@@ -408,17 +352,13 @@
                     <div id="modal-fulltext" class="font-literary text-xs sm:text-[15px] text-[#23120b] leading-loose whitespace-pre-line"></div>
                 </div>
             </div>
-
             <div class="px-4 sm:px-6 py-3 border-t border-amber-900/15 bg-[#fbf3e1] flex justify-between items-center shrink-0">
                 <span class="text-[11px] text-amber-900/70">Bảo Tàng Văn Học &amp; Lịch Sử Đồng Nai</span>
-                <button type="button" onclick="closeExhibitModal()" class="px-4 py-1.5 rounded-xl bg-[#7c2d12] hover:bg-[#9a3412] text-amber-50 text-xs font-semibold shadow">
-                    Đóng (ESC / E)
-                </button>
+                <button type="button" onclick="closeExhibitModal()" class="px-4 py-1.5 rounded-xl bg-[#7c2d12] hover:bg-[#9a3412] text-amber-50 text-xs font-semibold shadow">Đóng (ESC / E)</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL BẢN ĐỒ 2D, DỊCH CHUYỂN NHANH & SỔ TAY DI SẢN -->
     <div id="map-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/80 backdrop-blur-sm">
         <div class="heritage-panel max-w-3xl w-full rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col max-h-[88vh] border-amber-400/50">
             <div class="px-4 sm:px-5 py-3 border-b border-amber-400/20 flex items-center justify-between">
@@ -443,7 +383,6 @@
         </div>
     </div>
 
-    <!-- MODAL ĐỐ VUI KIẾN THỨC ĐỒNG NAI -->
     <div id="quiz-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
         <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-xl w-full rounded-2xl sm:rounded-3xl shadow-2xl border-2 border-amber-600/50 overflow-hidden flex flex-col max-h-[88vh]">
             <div class="px-5 py-3.5 bg-gradient-to-r from-red-800 to-amber-700 text-amber-50 flex items-center justify-between">
@@ -457,117 +396,24 @@
         </div>
     </div>
 
-    <!-- Joystick & Nút nhảy Mobile -->
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <button type="button" id="mobile-jump-btn" class="hidden fixed bottom-6 right-5 z-30 px-4 py-3 rounded-full heritage-panel items-center justify-center text-xs font-bold text-amber-300 active:scale-95 border border-amber-400/50 shadow-xl">NHẢY</button>
 
     <script>
-        const MUSEUM_CONFIG = {
-            width: 38, depth: 38, wallHeight: 7.8,
-            playerRadius: 0.45, walkSpeed: 5.8, runSpeed: 10.4,
-            jumpForce: 7.5, gravity: 20.0
-        };
+        const MUSEUM_CONFIG = { width: 38, depth: 38, wallHeight: 7.8, playerRadius: 0.45, walkSpeed: 5.8, runSpeed: 10.4, jumpForce: 7.5, gravity: 20.0 };
 
         const SA_BAN_LOCATIONS = [
-            {
-                id: 'tw_cuc',
-                name: 'Căn cứ Trung ương Cục miền Nam (1961 – 1962)',
-                shortName: 'Trung ương Cục miền Nam',
-                category: 'Di tích Quốc gia đặc biệt',
-                x: -3, z: -24, hasFlag: true, hasHuts: true,
-                description: 'Từ tháng 10/1961 đến cuối năm 1962, Trung ương Cục miền Nam đứng chân tại vùng rừng Mã Đà – Phú Lý (trước đây thuộc huyện Vĩnh Cửu; từ 1/7/2025 thuộc địa bàn xã Trị An / Phú Lý, tỉnh Đồng Nai), đề ra nhiều quyết sách quan trọng trong giai đoạn đầu kháng chiến chống Mỹ.',
-                geo: 'Khu vực rừng sâu phía Bắc sa bàn (Mã Đà – Phú Lý), đầu nguồn các nhánh suối đổ về Hồ Trị An.'
-            },
-            {
-                id: 'khu_uy',
-                name: 'Căn cứ Khu ủy miền Đông Nam Bộ (1962 – 1967)',
-                shortName: 'Khu ủy miền Đông',
-                category: 'Di tích Quốc gia đặc biệt',
-                x: -16, z: -8, hasFlag: true, hasHuts: true,
-                description: 'Được thành lập tháng 2/1961 trong kháng chiến chống Mỹ (thời chống Pháp trước đó là Khu 7 / Phân liên khu miền Đông). Từ năm 1962 đến 1967, Khu ủy miền Đông Nam Bộ đứng chân tại rừng Mã Đà, lãnh đạo phong trào cách mạng toàn miền Đông Nam Bộ với hệ thống lán trại, hội trường nửa chìm nửa nổi dưới tán rừng.',
-                geo: 'Khu vực trung tâm rừng Mã Đà trên sa bàn, kết nối trực tiếp tuyến đường giao liên Chiến khu Đ.'
-            },
-            {
-                id: 'ban_an_ninh',
-                name: 'Căn cứ Ban An ninh miền Đông',
-                shortName: 'Ban An ninh miền Đông',
-                category: 'Di tích Lịch sử',
-                x: 21, z: -10, hasFlag: true, hasHuts: true,
-                description: 'Nơi đóng quân và hoạt động của lực lượng An ninh miền Đông Nam Bộ trong kháng chiến chống Mỹ, thực hiện nhiệm vụ trinh sát, bảo vệ tuyệt đối an toàn cho các cơ quan đầu não Khu ủy và Trung ương Cục miền Nam tại Chiến khu Đ.',
-                geo: 'Thuộc vùng rừng Mã Đà (xã Trị An, tỉnh Đồng Nai), trên sa bàn được bố trí ở phía Đông Bắc lòng hồ.'
-            },
-            {
-                id: 'dia_dao_suoi_linh',
-                name: 'Địa đạo Suối Linh',
-                shortName: 'Địa đạo Suối Linh',
-                category: 'Di tích Kiến trúc Quân sự',
-                x: -6, z: 1, hasFlag: false, hasHuts: true,
-                description: 'Hệ thống địa đạo dài hơn 600 m (theo hồ sơ di tích đã khảo sát) đào sâu trong lòng đất đỏ bazan bên dòng Suối Linh, gồm hầm chỉ huy, hầm cứu thương, kho lương thực và lỗ thông hơi ngụy trang dưới tán rừng.',
-                geo: 'Dọc theo thung lũng Suối Linh, phía Bắc Hồ Trị An (khu vực xã Trị An, tỉnh Đồng Nai).'
-            },
-            {
-                id: 'rung_ma_da',
-                name: 'Rừng Mã Đà – Khu Dự trữ Sinh quyển Đồng Nai',
-                shortName: 'Rừng Mã Đà',
-                category: 'Địa danh Lịch sử & Sinh thái',
-                x: 13, z: -21, hasFlag: false, hasHuts: false,
-                description: 'Cánh rừng nguyên sinh – thứ sinh nhiệt đới rộng lớn với nhiều cây họ Dầu, sao, bằng lăng..., từng là lá chắn xanh che chở cho lực lượng vũ trang Chiến khu Đ trong hai cuộc kháng chiến.',
-                geo: 'Trải rộng khắp vùng rừng núi phía Bắc và Đông Bắc sa bàn (xã Trị An và xã Phú Lý, tỉnh Đồng Nai).'
-            },
-            {
-                id: 'ho_tri_an',
-                name: 'Hồ Trị An',
-                shortName: 'Hồ Trị An',
-                category: 'Thủy văn & Địa lý',
-                x: 4, z: 16, hasFlag: false, hasHuts: false,
-                description: 'Hồ chứa của công trình thủy điện Trị An khởi công năm 1984 trên sông Đồng Nai, có diện tích mặt hồ khoảng 323 km² với nhiều đảo lớn nhỏ.',
-                geo: 'Vị trí trung tâm phía Nam sa bàn, đón nguồn nước sông Đồng Nai và các dòng suối vùng Mã Đà.'
-            },
-            {
-                id: 'lac_an',
-                name: 'Vùng căn cứ Lạc An (Hội nghị thành lập Chiến khu Đ, 2/1946)',
-                shortName: 'Lạc An',
-                category: 'Địa danh Lịch sử',
-                x: -11, z: 14, hasFlag: true, hasHuts: true,
-                description: 'Tháng 2/1946, tại vùng rừng Lạc An đã diễn ra Hội nghị thống nhất lực lượng lập nên Chiến khu Đ. Về địa lý thực tế, xã Lạc An trước đây thuộc quận Tân Uyên (tỉnh Biên Hòa), sau thuộc huyện Bắc Tân Uyên (Bình Dương), nay thuộc TP.HCM, nằm bên hữu ngạn sông Đồng Nai ở phía Tây Chiến khu Đ.',
-                geo: 'Trên sa bàn đặt biểu tượng ở bờ Tây Nam sông Đồng Nai; thực tế nằm bên hữu ngạn sông Đồng Nai (phía Tây vùng Mã Đà – Trị An).'
-            },
-            {
-                id: 'hieu_liem',
-                name: 'Bến đò & Cầu Hiếu Liêm',
-                shortName: 'Hiếu Liêm',
-                category: 'Đầu mối Giao liên',
-                x: -29, z: 22, hasFlag: false, hasHuts: true,
-                description: 'Cửa ngõ giao thông chiến lược nơi tuyến đường giao liên Chiến khu Đ vượt sông Bé – sông Đồng Nai để kết nối với vùng Bắc Tân Uyên, Bình Dương, Bình Phước và các tỉnh miền Đông Nam Bộ.',
-                geo: 'Góc Tây Nam sa bàn, tại khu vực ngã ba sông Bé hợp lưu với sông Đồng Nai.'
-            },
-            {
-                id: 'vinh_cuu',
-                name: 'Vùng đất Vĩnh Cửu (nay là các xã/phường mới thuộc Đồng Nai)',
-                shortName: 'Vĩnh Cửu',
-                category: 'Địa danh Hành chính',
-                x: 35, z: 18, hasFlag: false, hasHuts: false,
-                description: 'Địa bàn huyện Vĩnh Cửu trước đây ôm trọn phần lớn không gian Chiến khu Đ lịch sử (nay từ 1/7/2025 đã sắp xếp thành các đơn vị hành chính cấp xã/phường mới của tỉnh Đồng Nai như xã Trị An, xã Phú Lý, xã Tân An, phường Tân Triều...).',
-                geo: 'Khu vực phía Đông và Nam sa bàn, dọc theo lưu vực sông Đồng Nai và Hồ Trị An.'
-            },
-            {
-                id: 'song_dong_nai',
-                name: 'Sông Đồng Nai',
-                shortName: 'Sông Đồng Nai',
-                category: 'Thủy văn',
-                x: 31, z: 4, hasFlag: false, hasHuts: false,
-                description: 'Con sông nội địa dài nhất Việt Nam (586 km) chảy qua địa bàn Đồng Nai, vừa tạo địa thế hiểm trở che chở Chiến khu Đ, vừa là mạch nguồn phù sa của văn hóa Trấn Biên – Biên Hòa.',
-                geo: 'Chảy uốn lượn từ phía Đông vào Hồ Trị An và xuôi về phía Tây Nam.'
-            },
-            {
-                id: 'song_be',
-                name: 'Sông Bé',
-                shortName: 'Sông Bé',
-                category: 'Thủy văn',
-                x: -36, z: 30, hasFlag: false, hasHuts: false,
-                description: 'Phụ lưu lớn của sông Đồng Nai chảy từ vùng Bình Phước – Bình Dương cũ xuống hợp lưu tại Hiếu Liêm, tạo ranh giới tự nhiên phía Tây của vùng Chiến khu Đ.',
-                geo: 'Góc Tây Nam sa bàn, hợp lưu với sông Đồng Nai tại khu vực Hiếu Liêm.'
-            }
+            { id: 'tw_cuc', name: 'Căn cứ Trung ương Cục miền Nam (1961 – 1962)', shortName: 'Trung ương Cục miền Nam', category: 'Di tích Quốc gia đặc biệt', x: -3, z: -24, hasFlag: true, hasHuts: true, description: 'Từ tháng 10/1961 đến cuối năm 1962, Trung ương Cục miền Nam đứng chân tại vùng rừng Mã Đà – Phú Lý (trước đây thuộc huyện Vĩnh Cửu; từ 1/7/2025 thuộc địa bàn xã Trị An / Phú Lý, tỉnh Đồng Nai), đề ra nhiều quyết sách quan trọng trong giai đoạn đầu kháng chiến chống Mỹ.', geo: 'Khu vực rừng sâu phía Bắc sa bàn (Mã Đà – Phú Lý), đầu nguồn các nhánh suối đổ về Hồ Trị An.' },
+            { id: 'khu_uy', name: 'Căn cứ Khu ủy miền Đông Nam Bộ (1962 – 1967)', shortName: 'Khu ủy miền Đông', category: 'Di tích Quốc gia đặc biệt', x: -16, z: -8, hasFlag: true, hasHuts: true, description: 'Được thành lập tháng 2/1961 trong kháng chiến chống Mỹ (thời chống Pháp trước đó là Khu 7 / Phân liên khu miền Đông). Từ năm 1962 đến 1967, Khu ủy miền Đông Nam Bộ đứng chân tại rừng Mã Đà, lãnh đạo phong trào cách mạng toàn miền Đông Nam Bộ với hệ thống lán trại, hội trường nửa chìm nửa nổi dưới tán rừng.', geo: 'Khu vực trung tâm rừng Mã Đà trên sa bàn, kết nối trực tiếp tuyến đường giao liên Chiến khu Đ.' },
+            { id: 'ban_an_ninh', name: 'Căn cứ Ban An ninh miền Đông', shortName: 'Ban An ninh miền Đông', category: 'Di tích Lịch sử', x: 21, z: -10, hasFlag: true, hasHuts: true, description: 'Nơi đóng quân và hoạt động của lực lượng An ninh miền Đông Nam Bộ trong kháng chiến chống Mỹ, thực hiện nhiệm vụ trinh sát, bảo vệ tuyệt đối an toàn cho các cơ quan đầu não Khu ủy và Trung ương Cục miền Nam tại Chiến khu Đ.', geo: 'Thuộc vùng rừng Mã Đà (xã Trị An, tỉnh Đồng Nai), trên sa bàn được bố trí ở phía Đông Bắc lòng hồ.' },
+            { id: 'dia_dao_suoi_linh', name: 'Địa đạo Suối Linh', shortName: 'Địa đạo Suối Linh', category: 'Di tích Kiến trúc Quân sự', x: -6, z: 1, hasFlag: false, hasHuts: true, description: 'Hệ thống địa đạo dài hơn 600 m (theo hồ sơ di tích đã khảo sát) đào sâu trong lòng đất đỏ bazan bên dòng Suối Linh, gồm hầm chỉ huy, hầm cứu thương, kho lương thực và lỗ thông hơi ngụy trang dưới tán rừng.', geo: 'Dọc theo thung lũng Suối Linh, phía Bắc Hồ Trị An (khu vực xã Trị An, tỉnh Đồng Nai).' },
+            { id: 'rung_ma_da', name: 'Rừng Mã Đà – Khu Dự trữ Sinh quyển Đồng Nai', shortName: 'Rừng Mã Đà', category: 'Địa danh Lịch sử & Sinh thái', x: 13, z: -21, hasFlag: false, hasHuts: false, description: 'Cánh rừng nguyên sinh – thứ sinh nhiệt đới rộng lớn với nhiều cây họ Dầu, sao, bằng lăng..., từng là lá chắn xanh che chở cho lực lượng vũ trang Chiến khu Đ trong hai cuộc kháng chiến.', geo: 'Trải rộng khắp vùng rừng núi phía Bắc và Đông Bắc sa bàn (xã Trị An và xã Phú Lý, tỉnh Đồng Nai).' },
+            { id: 'ho_tri_an', name: 'Hồ Trị An', shortName: 'Hồ Trị An', category: 'Thủy văn & Địa lý', x: 4, z: 16, hasFlag: false, hasHuts: false, description: 'Hồ chứa của công trình thủy điện Trị An khởi công năm 1984 trên sông Đồng Nai, có diện tích mặt hồ khoảng 323 km² với nhiều đảo lớn nhỏ.', geo: 'Vị trí trung tâm phía Nam sa bàn, đón nguồn nước sông Đồng Nai và các dòng suối vùng Mã Đà.' },
+            { id: 'lac_an', name: 'Vùng căn cứ Lạc An (Hội nghị thành lập Chiến khu Đ, 2/1946)', shortName: 'Lạc An', category: 'Địa danh Lịch sử', x: -11, z: 14, hasFlag: true, hasHuts: true, description: 'Tháng 2/1946, tại vùng rừng Lạc An đã diễn ra Hội nghị thống nhất lực lượng lập nên Chiến khu Đ. Về địa lý thực tế, xã Lạc An trước đây thuộc quận Tân Uyên (tỉnh Biên Hòa), sau thuộc huyện Bắc Tân Uyên (Bình Dương), nay thuộc TP.HCM, nằm bên hữu ngạn sông Đồng Nai ở phía Tây Chiến khu Đ.', geo: 'Trên sa bàn đặt biểu tượng ở bờ Tây Nam sông Đồng Nai; thực tế nằm bên hữu ngạn sông Đồng Nai (phía Tây vùng Mã Đà – Trị An).' },
+            { id: 'hieu_liem', name: 'Bến đò & Cầu Hiếu Liêm', shortName: 'Hiếu Liêm', category: 'Đầu mối Giao liên', x: -29, z: 22, hasFlag: false, hasHuts: true, description: 'Cửa ngõ giao thông chiến lược nơi tuyến đường giao liên Chiến khu Đ vượt sông Bé – sông Đồng Nai để kết nối với vùng Bắc Tân Uyên, Bình Dương, Bình Phước và các tỉnh miền Đông Nam Bộ.', geo: 'Góc Tây Nam sa bàn, tại khu vực ngã ba sông Bé hợp lưu với sông Đồng Nai.' },
+            { id: 'vinh_cuu', name: 'Vùng đất Vĩnh Cửu (nay là các xã/phường mới thuộc Đồng Nai)', shortName: 'Vĩnh Cửu', category: 'Địa danh Hành chính', x: 35, z: 18, hasFlag: false, hasHuts: false, description: 'Địa bàn huyện Vĩnh Cửu trước đây ôm trọn phần lớn không gian Chiến khu Đ lịch sử (nay từ 1/7/2025 đã sắp xếp thành các đơn vị hành chính cấp xã/phường mới của tỉnh Đồng Nai như xã Trị An, xã Phú Lý, xã Tân An, phường Tân Triều...).', geo: 'Khu vực phía Đông và Nam sa bàn, dọc theo lưu vực sông Đồng Nai và Hồ Trị An.' },
+            { id: 'song_dong_nai', name: 'Sông Đồng Nai', shortName: 'Sông Đồng Nai', category: 'Thủy văn', x: 31, z: 4, hasFlag: false, hasHuts: false, description: 'Con sông nội địa dài nhất Việt Nam (586 km) chảy qua địa bàn Đồng Nai, vừa tạo địa thế hiểm trở che chở Chiến khu Đ, vừa là mạch nguồn phù sa của văn hóa Trấn Biên – Biên Hòa.', geo: 'Chảy uốn lượn từ phía Đông vào Hồ Trị An và xuôi về phía Tây Nam.' },
+            { id: 'song_be', name: 'Sông Bé', shortName: 'Sông Bé', category: 'Thủy văn', x: -36, z: 30, hasFlag: false, hasHuts: false, description: 'Phụ lưu lớn của sông Đồng Nai chảy từ vùng Bình Phước – Bình Dương cũ xuống hợp lưu tại Hiếu Liêm, tạo ranh giới tự nhiên phía Tây của vùng Chiến khu Đ.', geo: 'Góc Tây Nam sa bàn, hợp lưu với sông Đồng Nai tại khu vực Hiếu Liêm.' }
         ];
 
         const LITERARY_EXHIBITS = [
@@ -831,8 +677,7 @@
             { id: 'wall_w4', title: 'Nhà văn Hoàng Văn Bổn', exhibitIdx: 5, waypoints: [[-16.4, -10.5]], face: [-18.55, -10.5], speech: 'Nhà văn Hoàng Văn Bổn (1930–2006) – Giải thưởng Nhà nước về Văn học Nghệ thuật (2007), tác giả bộ tiểu thuyết sử thi 3 tập "Miền đất ven sông".' },
             { id: 'farewell', title: 'Kết thúc hành trình 22 trạm', exhibitIdx: null, waypoints: [[-15.5, -15.5], [-5.6, -15.5], [-5.6, 11.5], [0, 11.5]], face: [0, 14.5], speech: 'Chuyến tham quan 22 trạm đã hoàn thành! Bạn có thể bấm Bản đồ để dịch chuyển tới bất kỳ góc nào, hoặc thử Đố vui kiến thức Đồng Nai nhé!' }
         ];
-
-        // --- BIẾN TOÀN CỤC ---
+         // --- BIẾN TOÀN CỤC ---
         let scene, camera, renderer, clock, maxAnisotropy = 4;
         let playerGroup, playerParts = {}, selectedGender = 'male', selectedEntryMode = 'guided';
         let colliders = [], exhibitSpots = [], interactiveMeshes = [], galleryLights = [];
@@ -861,58 +706,38 @@
         const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
         const joystickInput = { x: 0, y: 0, active: false };
 
-        // --- TRÌNH PHÁT NHẠC HELLO VIETNAM + TỰ NHỚ FILE TRONG INDEXEDDB + ÂM LƯỢNG 0-100% ---
+        // --- TRÌNH PHÁT NHẠC HELLO VIETNAM TỰ ĐỘNG (KHỚP FILE TRÊN GITHUB/VERCEL) ---
         let musicPlaying = false;
         let musicVolume = 75;
         let musicMuted = false;
-        let cachedAudioObjectUrl = null;
-        let hasCachedLocalMusic = false;
+        const BGM_CANDIDATES = [
+            'Hello%20Vietnam.mp3',
+            'Hello Vietnam.mp3',
+            'hello-vietnam.mp3',
+            'Hello-Vietnam.mp3',
+            'hello_vietnam.mp3',
+            'audio/hello-vietnam.mp3',
+            'music/hello-vietnam.mp3'
+        ];
+        let bgmCandidateIdx = 0;
 
-        function openAudioCacheDB() {
-            return new Promise((resolve, reject) => {
-                if (!window.indexedDB) { reject(new Error('No IndexedDB')); return; }
-                const req = indexedDB.open('DongNaiMuseumAudioDB', 1);
-                req.onupgradeneeded = () => {
-                    const db = req.result;
-                    if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks');
-                };
-                req.onsuccess = () => resolve(req.result);
-                req.onerror = () => reject(req.error);
-            });
-        }
-
-        async function saveCachedAudioBlob(blob) {
-            try {
-                const db = await openAudioCacheDB();
-                const tx = db.transaction('tracks', 'readwrite');
-                tx.objectStore('tracks').put(blob, 'hello_vietnam');
-            } catch (e) {}
-        }
-
-        async function loadCachedAudioBlob() {
-            try {
-                const db = await openAudioCacheDB();
-                return await new Promise((resolve) => {
-                    const tx = db.transaction('tracks', 'readonly');
-                    const req = tx.objectStore('tracks').get('hello_vietnam');
-                    req.onsuccess = () => resolve(req.result || null);
-                    req.onerror = () => resolve(null);
-                });
-            } catch (e) {
-                return null;
-            }
-        }
-
-        async function initAudioSourceFromCache() {
+        function setupAudioFallback() {
             const audioEl = document.getElementById('bgm-audio');
             if (!audioEl) return;
-            const blob = await loadCachedAudioBlob();
-            if (blob) {
-                if (cachedAudioObjectUrl) URL.revokeObjectURL(cachedAudioObjectUrl);
-                cachedAudioObjectUrl = URL.createObjectURL(blob);
-                audioEl.src = cachedAudioObjectUrl;
-                hasCachedLocalMusic = true;
-            }
+            const rawSrc = audioEl.getAttribute('src') || '';
+            if (rawSrc.startsWith('data:')) return;
+
+            audioEl.addEventListener('error', () => {
+                if ((audioEl.getAttribute('src') || '').startsWith('data:')) return;
+                bgmCandidateIdx++;
+                if (bgmCandidateIdx < BGM_CANDIDATES.length) {
+                    audioEl.src = BGM_CANDIDATES[bgmCandidateIdx];
+                    audioEl.load();
+                    if (museumStarted && !musicPlaying) {
+                        audioEl.play().then(() => setMusicPlayingUI(true)).catch(() => {});
+                    }
+                }
+            });
         }
 
         function setMusicPlayingUI(playing) {
@@ -921,37 +746,6 @@
             const widget = document.getElementById('music-widget');
             if (btn) btn.classList.toggle('active', playing);
             if (widget) widget.classList.toggle('music-playing', playing);
-        }
-
-        function triggerMusicFilePicker() {
-            const inp = document.getElementById('bgm-file-input');
-            if (inp) inp.click();
-        }
-
-        async function handleLocalMusicSelected(ev) {
-            const file = ev.target.files && ev.target.files[0];
-            if (!file) return;
-            const audioEl = document.getElementById('bgm-audio');
-            if (!audioEl) return;
-
-            if (cachedAudioObjectUrl) URL.revokeObjectURL(cachedAudioObjectUrl);
-            cachedAudioObjectUrl = URL.createObjectURL(file);
-            audioEl.src = cachedAudioObjectUrl;
-            audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
-            hasCachedLocalMusic = true;
-            await saveCachedAudioBlob(file);
-
-            const pickBtn = document.getElementById('btn-pick-music');
-            if (pickBtn) pickBtn.classList.add('hidden');
-
-            audioEl.play().then(() => {
-                setMusicPlayingUI(true);
-                showSystemToast(`🎵 Đang phát & đã lưu: ${file.name}`);
-            }).catch(() => {
-                setMusicPlayingUI(false);
-                showSystemToast('⚠️ Không thể phát tệp âm thanh vừa chọn.');
-            });
-            ev.target.value = '';
         }
 
         function updateVolumeUI() {
@@ -997,17 +791,20 @@
         function autoStartMusicOnEnter() {
             const audioEl = document.getElementById('bgm-audio');
             if (!audioEl || musicPlaying) return;
+            audioEl.muted = false;
             audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
             audioEl.play().then(() => {
                 setMusicPlayingUI(true);
-                const pickBtn = document.getElementById('btn-pick-music');
-                if (pickBtn) pickBtn.classList.add('hidden');
             }).catch(() => {
                 setMusicPlayingUI(false);
-                if (!hasCachedLocalMusic) {
-                    const pickBtn = document.getElementById('btn-pick-music');
-                    if (pickBtn) pickBtn.classList.remove('hidden');
-                }
+                const retryPlay = () => {
+                    if (musicPlaying) return;
+                    audioEl.muted = false;
+                    audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
+                    audioEl.play().then(() => setMusicPlayingUI(true)).catch(() => {});
+                };
+                window.addEventListener('pointerdown', retryPlay, { once: true });
+                window.addEventListener('keydown', retryPlay, { once: true });
             });
         }
 
@@ -1023,17 +820,14 @@
                 return;
             }
 
+            audioEl.muted = false;
             audioEl.volume = (musicMuted ? 0 : musicVolume) / 100;
             audioEl.play().then(() => {
                 setMusicPlayingUI(true);
-                const pickBtn = document.getElementById('btn-pick-music');
-                if (pickBtn) pickBtn.classList.add('hidden');
                 showSystemToast(`🎵 Đang phát: Hello Vietnam (${musicMuted ? 0 : musicVolume}%)`);
             }).catch(() => {
                 setMusicPlayingUI(false);
-                const pickBtn = document.getElementById('btn-pick-music');
-                if (pickBtn) pickBtn.classList.remove('hidden');
-                showSystemToast('📂 Không thấy file hello-vietnam.mp3! Bấm "📂 Chọn MP3" (chỉ chọn 1 lần).');
+                showSystemToast('⚠️ Chưa tải được file nhạc Hello Vietnam.mp3.');
             });
             if (document.activeElement) document.activeElement.blur();
         }
@@ -1054,7 +848,7 @@
                 }
             } catch (e) {}
             updateVolumeUI();
-            await initAudioSourceFromCache();
+            setupAudioFallback();
 
             try {
                 await Promise.all([
@@ -1576,17 +1370,14 @@
                 const pl = new THREE.PointLight(0xffeed4, idx === 0 ? 1.15 : 0.6, 24, 1.4); pl.position.set(lx, ly, lz); scene.add(pl); galleryLights.push(pl);
             });
 
-            const dustCount = 220;
-            const dustGeo = new THREE.BufferGeometry();
-            const dustPos = new Float32Array(dustCount * 3);
+            const dustCount = 220, dustGeo = new THREE.BufferGeometry(), dustPos = new Float32Array(dustCount * 3);
             for (let i = 0; i < dustCount; i++) {
                 dustPos[i * 3] = (Math.random() - 0.5) * 30;
                 dustPos[i * 3 + 1] = 0.6 + Math.random() * 6.4;
                 dustPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
             }
             dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-            const dustMat = new THREE.PointsMaterial({ color: 0xfde68a, size: 0.08, transparent: true, opacity: 0.55, depthWrite: false });
-            ambientDustPoints = new THREE.Points(dustGeo, dustMat);
+            ambientDustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xfde68a, size: 0.08, transparent: true, opacity: 0.55, depthWrite: false }));
             scene.add(ambientDustPoints);
 
             window.addEventListener('resize', () => {
@@ -1618,13 +1409,9 @@
             const g = ctx.createLinearGradient(0, 0, 512, 0);
             g.addColorStop(0, '#691414'); g.addColorStop(0.5, '#8a1c1c'); g.addColorStop(1, '#691414');
             ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 8;
-            ctx.strokeRect(20, 0, 472, 512);
-            ctx.strokeStyle = 'rgba(253, 224, 71, 0.32)'; ctx.lineWidth = 3;
-            ctx.strokeRect(38, 0, 436, 512);
-            ctx.beginPath();
-            ctx.arc(256, 256, 78, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 8; ctx.strokeRect(20, 0, 472, 512);
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.32)'; ctx.lineWidth = 3; ctx.strokeRect(38, 0, 436, 512);
+            ctx.beginPath(); ctx.arc(256, 256, 78, 0, Math.PI * 2); ctx.stroke();
             drawStar(ctx, 256, 256, 8, 52, 22, 'rgba(251, 191, 36, 0.25)', 'rgba(251, 191, 36, 0.45)');
             const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 10); t.anisotropy = maxAnisotropy; return t;
         }
@@ -1776,7 +1563,7 @@
         }
 
         // ============================================================================
-        // 5. KIẾN TRÚC BẢO TÀNG, SA BÀN CHIẾN KHU Đ & TRANG TRÍ NỔI BẬT
+        // 5. KIẾN TRÚC BẢO TÀNG, SA BÀN CHIẾN KHU Đ & TRANG TRÍ
         // ============================================================================
         function buildDongNaiMuseumArchitecture() {
             const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, H = MUSEUM_CONFIG.wallHeight;
@@ -1885,7 +1672,7 @@
                 let t = l2 === 0 ? 0 : ((px - x1) * dx + (pz - z1) * dz) / l2; t = Math.max(0, Math.min(1, t));
                 return Math.hypot(px - (x1 + t * dx), pz - (z1 + t * dz));
             }
-            function distPoly(px, pz, pts) { let m = Infinity; for (let i = 0 ; i < pts.length - 1; i++) m = Math.min(m, distSeg(px, pz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; }
+            function distPoly(px, pz, pts) { let m = Infinity; for (let i = 0; i < pts.length - 1; i++) m = Math.min(m, distSeg(px, pz, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1])); return m; }
             const R_DN_E = [[47, -14], [38, -7], [34, 2], [35, 11], [29, 19], [20, 23], [12, 20]], R_DN_SW = [[-6, 23], [-14, 28], [-25, 27], [-34, 34], [-47, 37]];
             const R_SB = [[-48, 28], [-38, 29], [-29, 27]], R_MD = [[-28, -41], [-32, -28], [-27, -16], [-33, -4], [-35, 9], [-29, 22]];
             const S_SL = [[-5, -20], [-2, -10], [-3, 0], [0, 8]], S_SN = [[14, -18], [8, -11], [4, -4], [2, 6]];
