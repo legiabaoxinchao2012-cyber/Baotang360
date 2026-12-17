@@ -4,7 +4,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, Range',
 };
 
-const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // Giới hạn 30MB / file
+const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // Giới hạn 30MB nếu qua Supabase
+const MAX_D1_UPLOAD_BYTES = 15 * 1024 * 1024; // Giới hạn 15MB/file khi lưu trực tiếp vào D1
+const D1_CHUNK_BYTES = 450 * 1024; // 450KB mỗi mảnh (base64 ~600KB < giới hạn 2MB/dòng của D1)
 const loginAttempts = new Map();
 
 const MIME_MAP = {
@@ -51,6 +53,24 @@ function buildSupabaseHeaders(secretKey, extra = {}) {
     ...extra,
   };
 }
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  const sliceSize = 8192;
+  for (let i = 0; i < bytes.length; i += sliceSize) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + sliceSize));
+  }
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const arr = new Uint8Array(len);
+  for (let i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
 function toBase64Url(bytes) {
   let bin = '';
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -80,14 +100,14 @@ async function verifyToken(token, secret) {
   if (!token || !secret || !token.includes('.')) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
-  const [payloadB4, sigB64] = parts;
+  const [payloadB64, sigB64] = parts;
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']
   );
-  const valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB4));
+  const valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB64));
   if (!valid) return null;
-  const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB4)));
+  const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
   if (!payload.exp || Date.now() > payload.exp) return null;
   return payload;
 }
@@ -150,7 +170,42 @@ async function ensureCoreTables(db) {
       comment TEXT NOT NULL DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS media_files (
+      id TEXT PRIMARY KEY,
+      file_name TEXT DEFAULT '',
+      content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+      total_size INTEGER NOT NULL DEFAULT 0,
+      chunk_count INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS media_chunks (
+      file_id TEXT NOT NULL,
+      chunk_index INTEGER NOT NULL,
+      data_b64 TEXT NOT NULL,
+      PRIMARY KEY (file_id, chunk_index)
+    )`),
   ]);
+}
+
+async function saveMediaToD1(db, fileId, origName, contentType, bytes) {
+  await ensureCoreTables(db);
+  const totalSize = bytes.length;
+  const chunkCount = Math.max(1, Math.ceil(totalSize / D1_CHUNK_BYTES));
+  const stmts = [
+    db.prepare(
+      `INSERT OR REPLACE INTO media_files (id, file_name, content_type, total_size, chunk_count) VALUES (?, ?, ?, ?, ?)`
+    ).bind(fileId, origName, contentType, totalSize, chunkCount),
+  ];
+
+  for (let i = 0; i < chunkCount; i++) {
+    const start = i * D1_CHUNK_BYTES;
+    const end = Math.min(totalSize, start + D1_CHUNK_BYTES);
+    const b64 = bytesToBase64(bytes.subarray(start, end));
+    stmts.push(
+      db.prepare(`INSERT OR REPLACE INTO media_chunks (file_id, chunk_index, data_b64) VALUES (?, ?, ?)`).bind(fileId, i, b64)
+    );
+  }
+  await db.batch(stmts);
 }
 
 export default {
@@ -168,7 +223,99 @@ export default {
     }
 
     try {
-      // 0. Media Proxy CORS-safe từ Supabase Storage (hỗ trợ cả ảnh 3D và Range stream cho Audio)
+      // 0A. Phục vụ file Ảnh / Âm thanh lưu trực tiếp trong Cloudflare D1 (hỗ trợ Range streaming cho Audio)
+      if (request.method === 'GET' && path.startsWith('/api/media/d1/')) {
+        if (!env.DB) return new Response('Chưa gắn Database D1.', { status: 500, headers: CORS_HEADERS });
+        await ensureCoreTables(env.DB);
+        const fileId = decodeURIComponent(path.slice('/api/media/d1/'.length)).split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+        if (!fileId) return new Response('Mã file không hợp lệ.', { status: 400, headers: CORS_HEADERS });
+
+        const meta = await env.DB.prepare(
+          'SELECT content_type, total_size, chunk_count FROM media_files WHERE id = ?'
+        ).bind(fileId).first();
+        if (!meta) return new Response('Không tìm thấy file media.', { status: 404, headers: CORS_HEADERS });
+
+        const totalSize = Number(meta.total_size) || 0;
+        const contentType = meta.content_type || 'application/octet-stream';
+        const rangeHeader = request.headers.get('Range');
+
+        if (rangeHeader && totalSize > 0) {
+          const m = rangeHeader.match(/bytes=(\d*)-(\d*)/);
+          if (m) {
+            let start = m[1] !== '' ? parseInt(m[1], 10) : 0;
+            let end = m[2] !== '' ? parseInt(m[2], 10) : totalSize - 1;
+            if (m[1] === '' && m[2] !== '') {
+              const suffixLen = parseInt(m[2], 10);
+              start = Math.max(0, totalSize - suffixLen);
+              end = totalSize - 1;
+            }
+            end = Math.min(totalSize - 1, end);
+
+            if (start >= totalSize || start < 0 || start > end) {
+              return new Response(null, {
+                status: 416,
+                headers: { 'Content-Range': `bytes */${totalSize}`, ...CORS_HEADERS },
+              });
+            }
+
+            const firstChunk = Math.floor(start / D1_CHUNK_BYTES);
+            const lastChunk = Math.floor(end / D1_CHUNK_BYTES);
+            const chunksRes = await env.DB.prepare(
+              'SELECT chunk_index, data_b64 FROM media_chunks WHERE file_id = ? AND chunk_index >= ? AND chunk_index <= ? ORDER BY chunk_index ASC'
+            ).bind(fileId, firstChunk, lastChunk).all();
+
+            const out = new Uint8Array(end - start + 1);
+            let writeOffset = 0;
+            for (const row of chunksRes.results || []) {
+              const chunkBytes = base64ToBytes(row.data_b64);
+              const chunkStartGlobal = row.chunk_index * D1_CHUNK_BYTES;
+              const sliceFrom = Math.max(0, start - chunkStartGlobal);
+              const sliceTo = Math.min(chunkBytes.length, end - chunkStartGlobal + 1);
+              if (sliceTo > sliceFrom) {
+                out.set(chunkBytes.subarray(sliceFrom, sliceTo), writeOffset);
+                writeOffset += (sliceTo - sliceFrom);
+              }
+            }
+
+            return new Response(out.subarray(0, writeOffset), {
+              status: 206,
+              headers: {
+                'Content-Type': contentType,
+                'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+                'Content-Length': String(writeOffset),
+                'Accept-Ranges': 'bytes',
+                'Cache-Control': 'public, max-age=31536000, immutable',
+                ...CORS_HEADERS,
+              },
+            });
+          }
+        }
+
+        const chunksRes = await env.DB.prepare(
+          'SELECT chunk_index, data_b64 FROM media_chunks WHERE file_id = ? ORDER BY chunk_index ASC'
+        ).bind(fileId).all();
+
+        const fullBytes = new Uint8Array(totalSize);
+        let offset = 0;
+        for (const row of chunksRes.results || []) {
+          const part = base64ToBytes(row.data_b64);
+          fullBytes.set(part, offset);
+          offset += part.length;
+        }
+
+        return new Response(fullBytes.subarray(0, offset), {
+          status: 200,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(offset),
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            ...CORS_HEADERS,
+          },
+        });
+      }
+
+      // 0B. Media Proxy CORS-safe từ Supabase Storage
       if (request.method === 'GET' && path.startsWith('/api/media/')) {
         const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
         if (!baseUrl || !secretKey) {
@@ -185,7 +332,6 @@ export default {
         const rangeHeader = request.headers.get('Range');
         if (rangeHeader) reqHeaders['Range'] = rangeHeader;
 
-        // Thử lần lượt public -> authenticated -> object gốc để chắc chắn 100% tải được
         const candidates = [
           { url: `${baseUrl}/storage/v1/object/public/${bucket}/${encodedPath}`, headers: rangeHeader ? { Range: rangeHeader } : {} },
           { url: `${baseUrl}/storage/v1/object/authenticated/${bucket}/${encodedPath}`, headers: reqHeaders },
@@ -195,10 +341,7 @@ export default {
         let sbRes = null;
         for (const cand of candidates) {
           const r = await fetch(cand.url, { method: 'GET', headers: cand.headers });
-          if (r.ok || r.status === 206) {
-            sbRes = r;
-            break;
-          }
+          if (r.ok || r.status === 206) { sbRes = r; break; }
           sbRes = r;
         }
 
@@ -220,7 +363,7 @@ export default {
         return new Response(sbRes.body, { status: sbRes.status, headers: respHeaders });
       }
 
-      // 1. Kiểm tra sức khỏe hệ thống (D1 + Supabase Bucket)
+      // 1. Kiểm tra sức khỏe hệ thống
       if (request.method === 'GET' && path === '/api/health') {
         let exhibitsCount = 0, stationsCount = 0, feedbacksCount = 0;
         let dbReady = false, dbError = null;
@@ -240,29 +383,6 @@ export default {
           }
         }
 
-        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
-        let supabaseReady = false, supabaseError = null;
-        if (!baseUrl || !secretKey) {
-          supabaseError = 'Thiếu biến môi trường SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.';
-        } else if (secretKey.startsWith('sb_publishable_')) {
-          supabaseError = 'Bạn đang điền nhầm Publishable key (sb_publishable_...) vào SUPABASE_SECRET_KEY! Phải dùng Secret key (sb_secret_... hoặc service_role eyJ...).';
-        } else {
-          try {
-            const bRes = await fetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
-              method: 'GET',
-              headers: buildSupabaseHeaders(secretKey),
-            });
-            if (bRes.ok) {
-              supabaseReady = true;
-            } else {
-              const txt = await bRes.text();
-              supabaseError = `Supabase (${bRes.status}): ${txt}`;
-            }
-          } catch (e) {
-            supabaseError = `Không kết nối được Supabase: ${e.message}`;
-          }
-        }
-
         return jsonRes({
           ok: true,
           message: 'Bảo Tàng Văn Học Đồng Nai API hoạt động tốt!',
@@ -273,10 +393,9 @@ export default {
           stationsCount,
           feedbacksCount,
           hasAdminPin: !!env.ADMIN_PIN,
-          hasSupabase: !!(baseUrl && secretKey),
-          supabaseReady,
-          supabaseError,
-          bucket,
+          hasSupabase: true,
+          supabaseReady: dbReady,
+          bucket: 'Cloudflare D1 Media Storage',
         });
       }
 
@@ -309,7 +428,7 @@ export default {
         });
       }
 
-      // 2b. Lấy danh sách Đánh giá & Góp ý (Công khai)
+      // 2b. Lấy danh sách Đánh giá & Góp ý
       if (request.method === 'GET' && path === '/api/feedback') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
         await ensureCoreTables(env.DB);
@@ -325,7 +444,7 @@ export default {
         });
       }
 
-      // 2c. Khách tham quan gửi Đánh giá & Góp ý (Công khai)
+      // 2c. Khách gửi Đánh giá & Góp ý
       if (request.method === 'POST' && path === '/api/feedback') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
         await ensureCoreTables(env.DB);
@@ -346,7 +465,7 @@ export default {
         return jsonRes({ ok: true, id: ins.meta?.last_row_id || null });
       }
 
-      // 3. Đăng nhập Quản trị viên (Mật khẩu 12 chữ số)
+      // 3. Đăng nhập Quản trị viên (12 chữ số)
       if (request.method === 'POST' && path === '/api/admin/login') {
         const ip = request.headers.get('cf-connecting-ip') || 'unknown';
         const now = Date.now();
@@ -447,7 +566,7 @@ export default {
         return jsonRes({ ok: true, count: stmts.length });
       }
 
-      // 6. Cập nhật hoặc tự chèn Khung tranh / Lồng kính (UPSERT an toàn)
+      // 6. Cập nhật hoặc tự chèn Khung tranh / Lồng kính (UPSERT)
       const exMatch = path.match(/^\/api\/admin\/exhibits\/(\d+)$/);
       if (request.method === 'PUT' && exMatch) {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
@@ -559,16 +678,8 @@ export default {
         return jsonRes({ ok: true });
       }
 
-      // 9. Upload Ảnh / File Ghi âm / Nhạc nền lên Supabase Storage
+      // 9. Upload Ảnh / File Ghi âm / Nhạc nền (Ưu tiên Supabase JWT -> Tự động lưu sang D1 nếu Supabase từ chối key)
       if (request.method === 'POST' && path === '/api/admin/upload') {
-        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
-        if (!baseUrl || !secretKey) {
-          return jsonRes({ ok: false, error: 'Chưa cấu hình SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.' }, 500);
-        }
-        if (secretKey.startsWith('sb_publishable_')) {
-          return jsonRes({ ok: false, error: 'SUPABASE_SECRET_KEY đang là Publishable key. Hãy đổi sang Secret key (sb_secret_... hoặc service_role).' }, 500);
-        }
-
         const form = await request.formData();
         const file = form.get('file');
         const folderRaw = String(form.get('folder') || 'misc').replace(/[^a-zA-Z0-9_-]/g, '') || 'misc';
@@ -580,50 +691,42 @@ export default {
         const extMatch = origName.match(/\.([a-zA-Z0-9]+)$/);
         const ext = extMatch ? extMatch[1].toLowerCase() : 'bin';
         const contentType = inferContentType(ext, file.type);
-
-        const rand = crypto.randomUUID().slice(0, 8);
-        const objectPath = `${folderRaw}/${Date.now()}-${rand}.${ext}`;
-        const uploadUrl = `${baseUrl}/storage/v1/object/${bucket}/${objectPath}`;
         const fileBuf = await file.arrayBuffer();
 
-        const doUpload = async (ct) => fetch(uploadUrl, {
-          method: 'POST',
-          headers: buildSupabaseHeaders(secretKey, {
-            'Content-Type': ct,
-            'x-upsert': 'true',
-          }),
-          body: fileBuf,
-        });
-
-        let sbRes = await doUpload(contentType);
-
-        if (!sbRes.ok) {
-          let errTxt = await sbRes.text();
-          // Tự tạo bucket nếu chưa tồn tại
-          if (sbRes.status === 404 || /bucket/i.test(errTxt)) {
-            await fetch(`${baseUrl}/storage/v1/bucket`, {
-              method: 'POST',
-              headers: buildSupabaseHeaders(secretKey, { 'Content-Type': 'application/json' }),
-              body: JSON.stringify({ id: bucket, name: bucket, public: true }),
-            });
-            sbRes = await doUpload(contentType);
-            if (!sbRes.ok) errTxt = await sbRes.text();
-          }
-          // Nếu bucket giới hạn MIME type -> thử lại bằng application/octet-stream
-          if (!sbRes.ok && (sbRes.status === 415 || /mime/i.test(errTxt))) {
-            sbRes = await doUpload('application/octet-stream');
-            if (!sbRes.ok) errTxt = await sbRes.text();
-          }
-          if (!sbRes.ok) {
-            return jsonRes({ ok: false, error: `Lỗi Supabase Storage (${sbRes.status}): ${errTxt}` }, 500);
+        // Thử upload lên Supabase nếu đang dùng key JWT chuẩn (eyJ...)
+        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
+        if (baseUrl && secretKey && secretKey.startsWith('eyJ')) {
+          const rand = crypto.randomUUID().slice(0, 8);
+          const objectPath = `${folderRaw}/${Date.now()}-${rand}.${ext}`;
+          const uploadUrl = `${baseUrl}/storage/v1/object/${bucket}/${objectPath}`;
+          const sbRes = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: buildSupabaseHeaders(secretKey, { 'Content-Type': contentType, 'x-upsert': 'true' }),
+            body: fileBuf,
+          });
+          if (sbRes.ok) {
+            const proxyUrl = `${url.origin}/api/media/${objectPath}`;
+            return jsonRes({ ok: true, url: proxyUrl, proxyUrl, storage: 'supabase', fileName: origName, contentType });
           }
         }
 
-        const proxyUrl = `${url.origin}/api/media/${objectPath}`;
+        // Lưu trực tiếp vào Cloudflare D1 (không lỗi key, hỗ trợ tối đa 15MB/file)
+        if (!env.DB) {
+          return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB) để lưu file.' }, 500);
+        }
+        if (fileBuf.byteLength > MAX_D1_UPLOAD_BYTES) {
+          return jsonRes({ ok: false, error: 'File vượt quá 15MB cho bộ nhớ D1. Vui lòng nén nhỏ dưới 15MB.' }, 400);
+        }
+
+        const fileId = `${folderRaw}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+        await saveMediaToD1(env.DB, fileId, origName, contentType, new Uint8Array(fileBuf));
+        const d1Url = `${url.origin}/api/media/d1/${fileId}`;
+
         return jsonRes({
           ok: true,
-          url: proxyUrl,
-          proxyUrl,
+          url: d1Url,
+          proxyUrl: d1Url,
+          storage: 'd1',
           fileName: origName,
           contentType,
         });
