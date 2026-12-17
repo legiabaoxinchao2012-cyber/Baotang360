@@ -36,12 +36,19 @@ function inferContentType(ext, rawType) {
   return MIME_MAP[ext] || 'application/octet-stream';
 }
 
+function getSupabaseConfig(env) {
+  const rawUrl = String(env.SUPABASE_URL || '').trim();
+  const baseUrl = rawUrl.replace(/\/+$/, '').replace(/\/(storage|rest)\/v1.*$/, '');
+  const secretKey = String(env.SUPABASE_SECRET_KEY || '').trim();
+  const bucket = String(env.SUPABASE_BUCKET || 'museum-media').trim() || 'museum-media';
+  return { baseUrl, secretKey, bucket };
+}
+
 function buildSupabaseHeaders(secretKey, extra = {}) {
   const headers = {
     'apikey': secretKey,
     ...extra,
   };
-  // Legacy service_role JWT (eyJ...) cần Authorization Bearer; key sb_secret_... chỉ dùng apikey
   if (secretKey && secretKey.startsWith('eyJ')) {
     headers['Authorization'] = `Bearer ${secretKey}`;
   }
@@ -77,14 +84,14 @@ async function verifyToken(token, secret) {
   if (!token || !secret || !token.includes('.')) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
-  const [payloadB64, sigB64] = parts;
+  const [payloadB4, sigB64] = parts;
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']
   );
-  const valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB64));
+  const valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB4));
   if (!valid) return null;
-  const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+  const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB4)));
   if (!payload.exp || Date.now() > payload.exp) return null;
   return payload;
 }
@@ -98,18 +105,56 @@ async function requireAdmin(request, env) {
   return await verifyToken(token, secret);
 }
 
-async function ensureFeedbackTable(db) {
+async function ensureCoreTables(db) {
   if (!db) return;
-  await db.prepare(
-    `CREATE TABLE IF NOT EXISTS feedbacks (
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS exhibits (
+      id INTEGER PRIMARY KEY,
+      stage INTEGER DEFAULT 0,
+      is_van_mieu_glass INTEGER DEFAULT 0,
+      is_sa_ban INTEGER DEFAULT 0,
+      map_x REAL DEFAULT 0,
+      map_z REAL DEFAULT 0,
+      look_angle REAL DEFAULT 0,
+      portrait_url TEXT DEFAULT '',
+      portrait_fallback_url TEXT DEFAULT '',
+      badge TEXT DEFAULT '',
+      title TEXT DEFAULT '',
+      author TEXT DEFAULT '',
+      caption TEXT DEFAULT '',
+      wall_preview TEXT DEFAULT '',
+      bio TEXT DEFAULT '',
+      work_heading TEXT DEFAULT '',
+      work_source_type TEXT DEFAULT '',
+      full_text TEXT DEFAULT '',
+      audio_url TEXT DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS tour_stations (
+      sort_order INTEGER PRIMARY KEY,
+      id TEXT,
+      title TEXT DEFAULT '',
+      exhibit_idx INTEGER,
+      waypoints_json TEXT DEFAULT '[[0,15.8]]',
+      face_json TEXT DEFAULT '[0,18.2]',
+      speech TEXT DEFAULT '',
+      audio_url TEXT DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS settings (
+      key TEXT PRIMARY KEY,
+      value TEXT DEFAULT '',
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS feedbacks (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       visitor_name TEXT NOT NULL DEFAULT 'Khách tham quan',
       rating INTEGER NOT NULL DEFAULT 5,
       tags TEXT DEFAULT '',
       comment TEXT NOT NULL DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )`
-  ).run();
+    )`),
+  ]);
 }
 
 export default {
@@ -121,7 +166,6 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // Phục vụ file tĩnh (index.html, Hello Vietnam.mp3...) cho mọi đường dẫn ngoài /api/
     if (!path.startsWith('/api/')) {
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Không tìm thấy giao diện tĩnh (chưa gắn ASSETS).', { status: 404 });
@@ -130,8 +174,9 @@ export default {
     try {
       // 0. Media Proxy CORS-safe từ Supabase Storage (hỗ trợ cả ảnh 3D và Range stream cho Audio)
       if (request.method === 'GET' && path.startsWith('/api/media/')) {
-        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
-          return jsonRes({ ok: false, error: 'Chưa cấu hình Supabase trên Worker.' }, 500);
+        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
+        if (!baseUrl || !secretKey) {
+          return jsonRes({ ok: false, error: 'Chưa cấu hình SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.' }, 500);
         }
         const rawSubPath = path.slice('/api/media/'.length);
         const objectPath = decodeURIComponent(rawSubPath).replace(/^\/+/, '');
@@ -139,18 +184,30 @@ export default {
           return jsonRes({ ok: false, error: 'Đường dẫn media không hợp lệ.' }, 400);
         }
 
-        const bucket = env.SUPABASE_BUCKET || 'museum-media';
-        const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
         const encodedPath = objectPath.split('/').map(seg => encodeURIComponent(seg)).join('/');
-        const targetUrl = `${baseUrl}/storage/v1/object/${bucket}/${encodedPath}`;
-
-        const reqHeaders = buildSupabaseHeaders(env.SUPABASE_SECRET_KEY);
+        const reqHeaders = buildSupabaseHeaders(secretKey);
         const rangeHeader = request.headers.get('Range');
         if (rangeHeader) reqHeaders['Range'] = rangeHeader;
 
-        const sbRes = await fetch(targetUrl, { method: 'GET', headers: reqHeaders });
-        if (!sbRes.ok && sbRes.status !== 206) {
-          return new Response('Không tìm thấy file media.', { status: sbRes.status, headers: CORS_HEADERS });
+        // Thử lần lượt public -> authenticated -> object gốc để chắc chắn 100% tải được
+        const candidates = [
+          { url: `${baseUrl}/storage/v1/object/public/${bucket}/${encodedPath}`, headers: rangeHeader ? { Range: rangeHeader } : {} },
+          { url: `${baseUrl}/storage/v1/object/authenticated/${bucket}/${encodedPath}`, headers: reqHeaders },
+          { url: `${baseUrl}/storage/v1/object/${bucket}/${encodedPath}`, headers: reqHeaders },
+        ];
+
+        let sbRes = null;
+        for (const cand of candidates) {
+          const r = await fetch(cand.url, { method: 'GET', headers: cand.headers });
+          if (r.ok || r.status === 206) {
+            sbRes = r;
+            break;
+          }
+          sbRes = r;
+        }
+
+        if (!sbRes || (!sbRes.ok && sbRes.status !== 206)) {
+          return new Response('Không tìm thấy file media trên Supabase.', { status: sbRes?.status || 404, headers: CORS_HEADERS });
         }
 
         const respHeaders = new Headers(CORS_HEADERS);
@@ -164,23 +221,17 @@ export default {
         if (contentRange) respHeaders.set('Content-Range', contentRange);
         if (contentLength) respHeaders.set('Content-Length', contentLength);
 
-        return new Response(sbRes.body, {
-          status: sbRes.status,
-          headers: respHeaders,
-        });
+        return new Response(sbRes.body, { status: sbRes.status, headers: respHeaders });
       }
 
-      // 1. Kiểm tra sức khỏe hệ thống
+      // 1. Kiểm tra sức khỏe hệ thống (D1 + Supabase Bucket)
       if (request.method === 'GET' && path === '/api/health') {
-        let exhibitsCount = 0;
-        let stationsCount = 0;
-        let feedbacksCount = 0;
-        let dbReady = false;
-        let dbError = null;
+        let exhibitsCount = 0, stationsCount = 0, feedbacksCount = 0;
+        let dbReady = false, dbError = null;
 
         if (env.DB) {
           try {
-            await ensureFeedbackTable(env.DB);
+            await ensureCoreTables(env.DB);
             const exC = await env.DB.prepare('SELECT COUNT(*) AS c FROM exhibits').first();
             const stC = await env.DB.prepare('SELECT COUNT(*) AS c FROM tour_stations').first();
             const fbC = await env.DB.prepare('SELECT COUNT(*) AS c FROM feedbacks').first();
@@ -190,6 +241,29 @@ export default {
             dbReady = true;
           } catch (e) {
             dbError = e.message;
+          }
+        }
+
+        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
+        let supabaseReady = false, supabaseError = null;
+        if (!baseUrl || !secretKey) {
+          supabaseError = 'Thiếu biến môi trường SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.';
+        } else if (secretKey.startsWith('sb_publishable_')) {
+          supabaseError = 'Bạn đang điền nhầm Publishable key (sb_publishable_...) vào SUPABASE_SECRET_KEY! Phải dùng Secret key (sb_secret_... hoặc service_role eyJ...).';
+        } else {
+          try {
+            const bRes = await fetch(`${baseUrl}/storage/v1/bucket/${bucket}`, {
+              method: 'GET',
+              headers: buildSupabaseHeaders(secretKey),
+            });
+            if (bRes.ok) {
+              supabaseReady = true;
+            } else {
+              const txt = await bRes.text();
+              supabaseError = `Supabase (${bRes.status}): ${txt}`;
+            }
+          } catch (e) {
+            supabaseError = `Không kết nối được Supabase: ${e.message}`;
           }
         }
 
@@ -203,16 +277,17 @@ export default {
           stationsCount,
           feedbacksCount,
           hasAdminPin: !!env.ADMIN_PIN,
-          hasSupabase: !!(env.SUPABASE_URL && env.SUPABASE_SECRET_KEY),
-          bucket: env.SUPABASE_BUCKET || 'museum-media',
+          hasSupabase: !!(baseUrl && secretKey),
+          supabaseReady,
+          supabaseError,
+          bucket,
         });
       }
 
       // 2. Lấy dữ liệu bảo tàng (Công khai)
       if (request.method === 'GET' && path === '/api/museum-data') {
-        if (!env.DB) {
-          return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (biến DB) cho Worker.' }, 500);
-        }
+        if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (biến DB) cho Worker.' }, 500);
+        await ensureCoreTables(env.DB);
         const exRes = await env.DB.prepare('SELECT * FROM exhibits ORDER BY id ASC').all();
         const stRes = await env.DB.prepare('SELECT * FROM tour_stations ORDER BY sort_order ASC').all();
         const setRes = await env.DB.prepare('SELECT key, value FROM settings').all();
@@ -222,7 +297,6 @@ export default {
 
         let feedbackSummary = { total: 0, avgRating: 5 };
         try {
-          await ensureFeedbackTable(env.DB);
           const stat = await env.DB.prepare('SELECT COUNT(*) AS total, AVG(rating) AS avg_rating FROM feedbacks').first();
           feedbackSummary = {
             total: stat?.total ?? 0,
@@ -242,7 +316,7 @@ export default {
       // 2b. Lấy danh sách Đánh giá & Góp ý (Công khai)
       if (request.method === 'GET' && path === '/api/feedback') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
-        await ensureFeedbackTable(env.DB);
+        await ensureCoreTables(env.DB);
         const listRes = await env.DB.prepare(
           'SELECT id, visitor_name, rating, tags, comment, created_at FROM feedbacks ORDER BY id DESC LIMIT 60'
         ).all();
@@ -258,7 +332,7 @@ export default {
       // 2c. Khách tham quan gửi Đánh giá & Góp ý (Công khai)
       if (request.method === 'POST' && path === '/api/feedback') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
-        await ensureFeedbackTable(env.DB);
+        await ensureCoreTables(env.DB);
         const b = await request.json().catch(() => ({}));
         const visitorName = String(b.visitorName || 'Khách tham quan').trim().slice(0, 80) || 'Khách tham quan';
         const rating = Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5));
@@ -328,7 +402,7 @@ export default {
       // 5. Nạp dữ liệu gốc vào D1
       if (request.method === 'POST' && path === '/api/admin/seed') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
-        await ensureFeedbackTable(env.DB);
+        await ensureCoreTables(env.DB);
         const body = await request.json().catch(() => ({}));
         const exhibits = Array.isArray(body.exhibits) ? body.exhibits : [];
         const stations = Array.isArray(body.tourStations) ? body.tourStations : [];
@@ -361,7 +435,7 @@ export default {
             env.DB.prepare(stSql).bind(
               idx + 1, st.id || `st_${idx + 1}`, st.title || '',
               st.exhibitIdx === null || st.exhibitIdx === undefined ? null : st.exhibitIdx,
-              JSON.stringify(st.waypoints || [[0, 12]]), JSON.stringify(st.face || [0, 14]),
+              JSON.stringify(st.waypoints || [[0, 15.8]]), JSON.stringify(st.face || [0, 18.2]),
               st.speech || '', st.audioUrl || ''
             )
           );
@@ -381,6 +455,7 @@ export default {
       const exMatch = path.match(/^\/api\/admin\/exhibits\/(\d+)$/);
       if (request.method === 'PUT' && exMatch) {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
+        await ensureCoreTables(env.DB);
         const id = parseInt(exMatch[1], 10);
         const b = await request.json().catch(() => ({}));
 
@@ -409,81 +484,60 @@ export default {
               wall_preview, bio, work_heading, work_source_type, full_text, audio_url
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           ).bind(
-            id,
-            b.stage ?? 0,
-            b.isVanMieuGlass ? 1 : 0,
-            b.isSaBan ? 1 : 0,
-            b.mapPos?.[0] ?? 0,
-            b.mapPos?.[1] ?? 0,
-            b.lookAngle ?? 0,
-            b.portraitUrl ?? '',
-            b.portraitFallbackUrl ?? '',
-            b.badge ?? '',
-            b.title ?? '',
-            b.author ?? '',
-            b.caption ?? '',
-            b.wallPreview ?? '',
-            b.bio ?? '',
-            b.workHeading ?? '',
-            b.workSourceType ?? '',
-            b.fullText ?? '',
-            b.audioUrl ?? ''
+            id, b.stage ?? 0, b.isVanMieuGlass ? 1 : 0, b.isSaBan ? 1 : 0,
+            b.mapPos?.[0] ?? 0, b.mapPos?.[1] ?? 0, b.lookAngle ?? 0,
+            b.portraitUrl ?? '', b.portraitFallbackUrl ?? '',
+            b.badge ?? '', b.title ?? '', b.author ?? '', b.caption ?? '',
+            b.wallPreview ?? '', b.bio ?? '', b.workHeading ?? '',
+            b.workSourceType ?? '', b.fullText ?? '', b.audioUrl ?? ''
           ).run();
           return jsonRes({ ok: true, mode: 'insert', changes: res.meta?.changes ?? 1 });
         }
       }
 
-      // 7. Cập nhật Chặng Hướng dẫn viên (gồm cả lộ trình waypoints, hướng nhìn face, exhibitIdx)
+      // 7. Cập nhật Chặng Hướng dẫn viên
       const stMatch = path.match(/^\/api\/admin\/stations\/(\d+)$/);
       if (request.method === 'PUT' && stMatch) {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
+        await ensureCoreTables(env.DB);
         const sortOrder = parseInt(stMatch[1], 10);
         const b = await request.json().catch(() => ({}));
 
         const waypointsJson = b.waypoints !== undefined ? JSON.stringify(b.waypoints) : null;
         const faceJson = b.face !== undefined ? JSON.stringify(b.face) : null;
         const hasExIdx = b.exhibitIdx !== undefined;
-        const exIdxVal = (b.exhibitIdx === null || b.exhibitIdx === '' || b.exhibitIdx === undefined)
-          ? null
-          : parseInt(b.exhibitIdx, 10);
+        const exIdxVal = (b.exhibitIdx === null || b.exhibitIdx === '' || b.exhibitIdx === undefined) ? null : parseInt(b.exhibitIdx, 10);
 
         const existing = await env.DB.prepare('SELECT sort_order, exhibit_idx, waypoints_json, face_json FROM tour_stations WHERE sort_order = ?').bind(sortOrder).first();
         if (existing) {
           const finalExIdx = hasExIdx ? (Number.isNaN(exIdxVal) ? null : exIdxVal) : existing.exhibit_idx;
-          const finalWp = waypointsJson || existing.waypoints_json || '[[0,12]]';
-          const finalFace = faceJson || existing.face_json || '[0,14]';
+          const finalWp = waypointsJson || existing.waypoints_json || '[[0,15.8]]';
+          const finalFace = faceJson || existing.face_json || '[0,18.2]';
           const res = await env.DB.prepare(
             `UPDATE tour_stations SET
               title = ?, speech = ?, audio_url = ?,
               exhibit_idx = ?, waypoints_json = ?, face_json = ?,
               updated_at = CURRENT_TIMESTAMP
              WHERE sort_order = ?`
-          ).bind(
-            b.title ?? '', b.speech ?? '', b.audioUrl ?? '',
-            finalExIdx, finalWp, finalFace, sortOrder
-          ).run();
+          ).bind(b.title ?? '', b.speech ?? '', b.audioUrl ?? '', finalExIdx, finalWp, finalFace, sortOrder).run();
           return jsonRes({ ok: true, mode: 'update', changes: res.meta?.changes ?? 1 });
         } else {
           const res = await env.DB.prepare(
             `INSERT INTO tour_stations (sort_order, id, title, exhibit_idx, waypoints_json, face_json, speech, audio_url)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
           ).bind(
-            sortOrder,
-            b.id || `st_${sortOrder}`,
-            b.title ?? '',
+            sortOrder, b.id || `st_${sortOrder}`, b.title ?? '',
             hasExIdx && !Number.isNaN(exIdxVal) ? exIdxVal : null,
-            waypointsJson || '[[0,12]]',
-            faceJson || '[0,14]',
-            b.speech ?? '',
-            b.audioUrl ?? ''
+            waypointsJson || '[[0,15.8]]', faceJson || '[0,18.2]', b.speech ?? '', b.audioUrl ?? ''
           ).run();
           return jsonRes({ ok: true, mode: 'insert', changes: res.meta?.changes ?? 1 });
         }
       }
 
-      // 8. Cập nhật Cài đặt (Nhạc nền Web + Tên Hướng dẫn viên)
+      // 8. Cập nhật Cài đặt (Nhạc nền + Tên HDV)
       if (request.method === 'PUT' && path === '/api/admin/settings') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
+        await ensureCoreTables(env.DB);
         const b = await request.json().catch(() => ({}));
         const stmts = [];
         if (b.bgm_url !== undefined) {
@@ -503,7 +557,7 @@ export default {
       const fbDelMatch = path.match(/^\/api\/admin\/feedback\/(\d+)$/);
       if (request.method === 'DELETE' && fbDelMatch) {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
-        await ensureFeedbackTable(env.DB);
+        await ensureCoreTables(env.DB);
         const id = parseInt(fbDelMatch[1], 10);
         await env.DB.prepare('DELETE FROM feedbacks WHERE id = ?').bind(id).run();
         return jsonRes({ ok: true });
@@ -511,9 +565,14 @@ export default {
 
       // 9. Upload Ảnh / File Ghi âm / Nhạc nền lên Supabase Storage
       if (request.method === 'POST' && path === '/api/admin/upload') {
-        if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) {
+        const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
+        if (!baseUrl || !secretKey) {
           return jsonRes({ ok: false, error: 'Chưa cấu hình SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.' }, 500);
         }
+        if (secretKey.startsWith('sb_publishable_')) {
+          return jsonRes({ ok: false, error: 'SUPABASE_SECRET_KEY đang là Publishable key. Hãy đổi sang Secret key (sb_secret_... hoặc service_role).' }, 500);
+        }
+
         const form = await request.formData();
         const file = form.get('file');
         const folderRaw = String(form.get('folder') || 'misc').replace(/[^a-zA-Z0-9_-]/g, '') || 'misc';
@@ -528,60 +587,47 @@ export default {
 
         const rand = crypto.randomUUID().slice(0, 8);
         const objectPath = `${folderRaw}/${Date.now()}-${rand}.${ext}`;
-        const bucket = env.SUPABASE_BUCKET || 'museum-media';
-        const baseUrl = env.SUPABASE_URL.replace(/\/$/, '');
         const uploadUrl = `${baseUrl}/storage/v1/object/${bucket}/${objectPath}`;
         const fileBuf = await file.arrayBuffer();
 
-        const uploadHeaders = buildSupabaseHeaders(env.SUPABASE_SECRET_KEY, {
-          'Content-Type': contentType,
-          'x-upsert': 'true',
-        });
-
-        let sbRes = await fetch(uploadUrl, {
+        const doUpload = async (ct) => fetch(uploadUrl, {
           method: 'POST',
-          headers: uploadHeaders,
+          headers: buildSupabaseHeaders(secretKey, {
+            'Content-Type': ct,
+            'x-upsert': 'true',
+          }),
           body: fileBuf,
         });
 
-        // Nếu bucket chưa tồn tại thì tự tạo public bucket rồi upload lại 1 lần
+        let sbRes = await doUpload(contentType);
+
         if (!sbRes.ok) {
-          const errTxt = await sbRes.text();
+          let errTxt = await sbRes.text();
+          // Tự tạo bucket nếu chưa tồn tại
           if (sbRes.status === 404 || /bucket/i.test(errTxt)) {
             await fetch(`${baseUrl}/storage/v1/bucket`, {
               method: 'POST',
-              headers: buildSupabaseHeaders(env.SUPABASE_SECRET_KEY, { 'Content-Type': 'application/json' }),
+              headers: buildSupabaseHeaders(secretKey, { 'Content-Type': 'application/json' }),
               body: JSON.stringify({ id: bucket, name: bucket, public: true }),
             });
-            sbRes = await fetch(uploadUrl, {
-              method: 'POST',
-              headers: uploadHeaders,
-              body: fileBuf,
-            });
-            if (!sbRes.ok) {
-              const retryErr = await sbRes.text();
-              return jsonRes({ ok: false, error: `Lỗi Supabase Storage (${sbRes.status}): ${retryErr}` }, 500);
-            }
-          } else {
+            sbRes = await doUpload(contentType);
+            if (!sbRes.ok) errTxt = await sbRes.text();
+          }
+          // Nếu bucket giới hạn MIME type -> thử lại bằng application/octet-stream
+          if (!sbRes.ok && (sbRes.status === 415 || /mime/i.test(errTxt))) {
+            sbRes = await doUpload('application/octet-stream');
+            if (!sbRes.ok) errTxt = await sbRes.text();
+          }
+          if (!sbRes.ok) {
             return jsonRes({ ok: false, error: `Lỗi Supabase Storage (${sbRes.status}): ${errTxt}` }, 500);
           }
         }
 
-        const publicUrl = `${baseUrl}/storage/v1/object/public/${bucket}/${objectPath}`;
         const proxyUrl = `${url.origin}/api/media/${objectPath}`;
-
-        // Kiểm tra publicUrl có đọc trực tiếp được không; ưu tiên proxyUrl để không bao giờ bị lỗi CORS trên Three.js Canvas
-        let isPublicAccessible = false;
-        try {
-          const headRes = await fetch(publicUrl, { method: 'HEAD' });
-          isPublicAccessible = headRes.ok;
-        } catch (e) {}
-
         return jsonRes({
           ok: true,
           url: proxyUrl,
           proxyUrl,
-          publicUrl: isPublicAccessible ? publicUrl : proxyUrl,
           fileName: origName,
           contentType,
         });
