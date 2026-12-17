@@ -25,6 +25,7 @@
             background-color: #160c07; color: #fef3c7;
             user-select: none; -webkit-user-select: none; overscroll-behavior: none;
         }
+        input, textarea, select { user-select: text; -webkit-user-select: text; }
         .font-literary { font-family: 'Merriweather', Georgia, serif; }
         #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; cursor: grab; touch-action: none; }
         #canvas-container:active { cursor: grabbing; }
@@ -107,6 +108,7 @@
     <div id="canvas-container"></div>
     <audio id="bgm-audio" src="Hello%20Vietnam.mp3" loop preload="auto"></audio>
     <audio id="poem-tts-audio" preload="none" referrerpolicy="no-referrer"></audio>
+    <audio id="narration-audio" preload="none"></audio>
 
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#160c07] transition-opacity duration-500 px-6">
         <div class="w-14 h-14 border-4 border-amber-400/20 border-t-amber-400 rounded-full animate-spin mb-4 shadow-[0_0_24px_rgba(245,158,11,0.35)]"></div>
@@ -117,10 +119,11 @@
     </div>
 
     <div id="character-select-screen" class="hidden fixed inset-0 z-40 pointer-events-none flex flex-col justify-between p-3 sm:p-6 overflow-y-auto literary-scroll" style="padding-top: calc(12px + var(--safe-top)); padding-bottom: calc(12px + var(--safe-bottom));">
-        <div class="text-center pointer-events-auto max-w-2xl w-full mx-auto heritage-panel rounded-2xl px-4 py-3 sm:px-8 sm:py-4 shrink-0">
+        <div class="text-center pointer-events-auto max-w-2xl w-full mx-auto heritage-panel rounded-2xl px-4 py-3 sm:px-8 sm:py-4 shrink-0 relative">
             <p class="text-[11px] sm:text-xs uppercase tracking-[0.16em] text-amber-400 font-semibold">✦ Giáo Dục Địa Phương Ngữ Văn Tỉnh Đồng Nai ✦</p>
             <h1 class="font-literary text-lg sm:text-2xl font-bold gold-title mt-1">Bảo Tàng Văn Học Đồng Nai 3D</h1>
             <p class="text-xs text-amber-100/80 mt-1">Khởi nguồn – 1858 • 1858 – 1930 • 1930 – 1975 (Chiến khu Đ) • Sau 1975 – Nay</p>
+            <button type="button" onclick="openAdminEntry()" class="absolute top-2.5 right-2.5 px-2 py-1 rounded-lg bg-black/35 hover:bg-amber-900/55 border border-amber-400/25 text-[10px] text-amber-200/80 transition" title="Đăng nhập Quản trị viên">🔐 QT</button>
         </div>
 
         <div class="pointer-events-auto max-w-2xl w-full mx-auto heritage-panel rounded-2xl p-4 sm:p-5 space-y-3 mt-auto shrink-0">
@@ -213,6 +216,7 @@
             </button>
             <button type="button" onclick="captureMuseumPhoto()" class="heritage-panel heritage-btn hidden sm:flex items-center px-2.5 py-1.5 rounded-xl text-xs shrink-0" title="Chụp ảnh">📸</button>
             <button type="button" onclick="openCharacterSwitcher()" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs shrink-0" title="Đổi Áo dài">👘</button>
+            <button type="button" onclick="openAdminEntry()" id="btn-admin-hud" class="heritage-panel heritage-btn px-2 py-1.5 rounded-xl text-xs text-amber-200/80 shrink-0" title="Quản trị viên">🔐</button>
         </div>
     </header>
 
@@ -269,7 +273,7 @@
                 </div>
                 <div class="flex items-center gap-1">
                     <button type="button" onclick="toggleAutoFollow()" id="btn-auto-follow" class="heritage-btn active px-2.5 py-1 rounded-lg text-[11px] font-medium">🚶 Theo: Bật</button>
-                    <button type="button" onclick="toggleVoiceNarration()" id="btn-voice-toggle" class="heritage-btn px-2.5 py-1 rounded-lg text-xs">🔇</button>
+                    <button type="button" onclick="toggleVoiceNarration()" id="btn-voice-toggle" class="heritage-btn px-2.5 py-1 rounded-lg text-xs" title="Bật/Tắt giọng đọc HDV">🔇</button>
                     <button type="button" id="btn-guide-open-detail" onclick="openGuideStationExhibit()" class="hidden px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs min-h-[36px]">📖 Xem</button>
                 </div>
             </div>
@@ -306,12 +310,13 @@
                     <div class="flex flex-wrap items-center gap-1.5 mb-1">
                         <span id="modal-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-900/10 text-red-900 border border-red-900/20">Giai đoạn</span>
                         <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-800/15 text-emerald-900 border border-emerald-800/25">✓ Đã lưu Sổ tay</span>
+                        <span id="modal-has-audio-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-800/15 text-teal-900 border border-teal-800/25">🎧 Có bản ghi âm</span>
                     </div>
                     <h2 id="modal-title" class="font-literary text-base sm:text-2xl font-bold text-[#451a03] leading-snug">Tiêu đề</h2>
                     <p id="modal-author" class="text-xs sm:text-sm font-semibold text-[#92400e] mt-0.5">Tác giả</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="readModalPoemWithHumanVoice()" id="btn-modal-poem-speak" class="px-3 py-2 rounded-xl bg-[#991b1b] hover:bg-[#b91c1c] text-amber-50 text-xs font-semibold transition shadow min-h-[38px]">🎙️ Nghe đọc</button>
+                    <button type="button" onclick="readModalPoemWithHumanVoice()" id="btn-modal-poem-speak" class="px-3 py-2 rounded-xl bg-[#991b1b] hover:bg-[#b91c1c] text-amber-50 text-xs font-semibold transition shadow min-h-[38px]">🎙️ Thuyết minh</button>
                     <button type="button" onclick="readModalAloud()" id="btn-modal-speak" class="hidden sm:inline-flex items-center px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-semibold transition min-h-[38px]">🔊 Tiểu sử</button>
                     <button type="button" onclick="closeExhibitModal()" class="w-9 h-9 rounded-full bg-amber-900/15 hover:bg-amber-900/25 flex items-center justify-center text-[#451a03] font-bold text-sm">✕</button>
                 </div>
@@ -352,13 +357,13 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <label class="inline-flex items-center gap-1.5 text-xs font-medium text-[#78350f] cursor-pointer select-none">
                                 <input type="checkbox" id="toggle-dan-tranh" checked class="accent-[#991b1b] rounded w-4 h-4">
-                                <span>🎶 Đàn tranh nhẹ khi đọc</span>
+                                <span>🎶 Đàn tranh nhẹ khi đọc AI</span>
                             </label>
                             <span id="modal-source-type" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-800/10 text-amber-900 shrink-0">Tư liệu xác thực</span>
                         </div>
                     </div>
                     <div id="poem-recite-status" class="hidden mb-3 px-3 py-2 rounded-lg bg-[#451a03] text-amber-100 text-xs flex items-center justify-between gap-2">
-                        <span id="poem-recite-line" class="truncate">🎙️ Đang đọc diễn cảm...</span>
+                        <span id="poem-recite-line" class="truncate">🎙️ Đang phát thuyết minh...</span>
                         <button type="button" onclick="stopHumanVoice()" class="px-2.5 py-1 rounded bg-red-700 hover:bg-red-600 text-[11px] font-bold shrink-0">⏹ Dừng</button>
                     </div>
                     <div id="modal-fulltext" class="font-literary text-sm sm:text-[15px] text-[#23120b] leading-loose whitespace-pre-line"></div>
@@ -431,6 +436,213 @@
         </div>
     </div>
 
+    <!-- MODAL ĐĂNG NHẬP QUẢN TRỊ VIÊN (12 CHỮ SỐ) -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="heritage-panel max-w-sm w-full rounded-2xl p-5 space-y-4 border-amber-400/60">
+            <div class="flex items-center justify-between">
+                <h2 class="font-literary font-bold text-base gold-title">🔐 Đăng Nhập Quản Trị Viên</h2>
+                <button type="button" onclick="closeAdminLoginModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold">✕</button>
+            </div>
+            <p class="text-xs text-amber-100/80 leading-relaxed">
+                Nhập dãy mật khẩu gồm <strong>12 chữ số</strong> để mở trang quản trị nội dung, hình ảnh, file ghi âm thuyết minh và nhạc nền.
+            </p>
+            <div class="space-y-2">
+                <div class="relative">
+                    <input type="password" id="admin-pin-input" inputmode="numeric" maxlength="12" autocomplete="off"
+                        placeholder="Nhập 12 chữ số..."
+                        oninput="onAdminPinInput(this)"
+                        onkeydown="if(event.key==='Enter') submitAdminLogin()"
+                        class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-black/50 border border-amber-400/50 text-amber-100 tracking-[0.22em] text-center font-mono text-base focus:outline-none focus:border-amber-300" />
+                    <button type="button" onclick="togglePinVisibility()" id="btn-toggle-pin-vis" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-amber-200/80 hover:text-amber-100">👁️</button>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-amber-200/75">
+                    <span id="admin-pin-count">0 / 12 chữ số</span>
+                    <span>Chỉ nhận số (0–9)</span>
+                </div>
+                <p id="admin-login-error" class="hidden text-xs text-red-300 bg-red-950/70 border border-red-500/40 rounded-lg px-3 py-2"></p>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" onclick="closeAdminLoginModal()" class="heritage-btn flex-1 py-2.5 rounded-xl text-xs font-semibold">Hủy</button>
+                <button type="button" onclick="submitAdminLogin()" id="btn-admin-login-submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-red-700 hover:from-amber-500 hover:to-red-600 text-white font-bold text-xs shadow-lg">Đăng nhập →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL TRANG QUẢN TRỊ VIÊN -->
+    <div id="admin-dashboard-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85 backdrop-blur-sm">
+        <div class="bg-[#fdf8ee] text-[#2c1a12] max-w-4xl w-full rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-amber-600/60 overflow-hidden flex flex-col max-h-[93dvh]">
+            <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#451a03] via-[#7c2d12] to-[#115e59] text-amber-50 flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <h2 class="font-literary font-bold text-sm sm:text-lg truncate">⚙️ Trang Quản Trị Viên Bảo Tàng 3D</h2>
+                    <p id="adm-db-status" class="text-[11px] text-amber-200/90 truncate">Đang kết nối Database D1 &amp; Supabase Storage</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="adminLogout()" class="px-2.5 py-1.5 rounded-lg bg-black/30 hover:bg-red-800/80 text-[11px] font-semibold">Đăng xuất</button>
+                    <button type="button" onclick="closeAdminDashboard()" class="w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center font-bold text-sm">✕</button>
+                </div>
+            </div>
+
+            <div class="px-4 py-2.5 bg-[#fbf3e1] border-b border-amber-900/15 flex flex-wrap gap-1.5 shrink-0">
+                <button type="button" onclick="switchAdminTab('exhibits')" id="adm-tab-exhibits" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#7c2d12] text-amber-50">🖼️ Khung Tranh &amp; Lồng Kính (15)</button>
+                <button type="button" onclick="switchAdminTab('stations')" id="adm-tab-stations" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-900/10 text-amber-950">🎙️ Giọng Đọc HDV Từng Chặng (17)</button>
+                <button type="button" onclick="switchAdminTab('bgm')" id="adm-tab-bgm" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-900/10 text-amber-950">🎵 Nhạc Nền &amp; Dữ Liệu Gốc</button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto literary-scroll space-y-4 text-xs sm:text-sm" style="padding-bottom: calc(20px + var(--safe-bottom));">
+                <!-- TAB 1: QUẢN LÝ TRANH & LỒNG KÍNH -->
+                <div id="adm-panel-exhibits" class="space-y-4">
+                    <div class="bg-amber-900/5 border border-amber-900/20 rounded-xl p-3 space-y-2">
+                        <label class="block text-xs font-bold text-[#7c2d12]">Chọn Khung Tranh hoặc Lồng Kính cần chỉnh sửa:</label>
+                        <select id="adm-ex-select" onchange="loadExhibitIntoAdminForm(parseInt(this.value, 10))" class="w-full px-3 py-2 rounded-lg border border-amber-900/30 bg-white text-xs sm:text-sm font-semibold text-[#2c1a12]"></select>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div class="md:col-span-4 space-y-3">
+                            <div class="bg-white border border-amber-900/20 rounded-xl p-3 space-y-2">
+                                <div class="text-xs font-bold text-[#7c2d12]">🖼️ Hình ảnh hiện tại</div>
+                                <img id="adm-ex-img-preview" src="" alt="Preview" class="w-full aspect-[4/5] object-cover object-top rounded-lg bg-[#29170f] border border-amber-900/20" />
+                                <input type="file" id="adm-ex-img-file" accept="image/*" class="block w-full text-[11px] file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-amber-700 file:text-white file:font-semibold" />
+                                <button type="button" onclick="uploadAdminExhibitImage()" id="btn-adm-up-img" class="w-full py-2 rounded-lg bg-[#92400e] hover:bg-[#78350f] text-white font-bold text-xs">⬆️ Tải ảnh mới lên</button>
+                                <div>
+                                    <label class="text-[11px] font-semibold text-amber-950/75">Hoặc dán link ảnh:</label>
+                                    <input type="text" id="adm-ex-portrait" oninput="document.getElementById('adm-ex-img-preview').src=this.value" class="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-amber-900/25 bg-[#fdf8ee] text-xs" />
+                                </div>
+                            </div>
+
+                            <div class="bg-teal-900/5 border border-teal-900/25 rounded-xl p-3 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-teal-900">🎧 File ghi âm thuyết minh</span>
+                                    <span id="adm-ex-audio-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-900/10 text-amber-900 font-bold">Chưa có</span>
+                                </div>
+                                <audio id="adm-ex-audio-preview" controls class="w-full h-9 hidden"></audio>
+                                <input type="file" id="adm-ex-audio-file" accept="audio/*" class="block w-full text-[11px] file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-teal-700 file:text-white file:font-semibold" />
+                                <div class="flex gap-1.5">
+                                    <button type="button" onclick="uploadAdminExhibitAudio()" id="btn-adm-up-ex-audio" class="flex-1 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs">⬆️ Tải ghi âm</button>
+                                    <button type="button" onclick="clearAdminExhibitAudio()" class="px-2.5 py-2 rounded-lg bg-red-800/15 hover:bg-red-800/25 text-red-900 font-bold text-xs" title="Xóa file ghi âm, quay về giọng AI">🗑️</button>
+                                </div>
+                                <input type="text" id="adm-ex-audio" placeholder="URL file ghi âm (tự điền khi tải lên)" class="w-full px-2.5 py-1.5 rounded-lg border border-teal-900/25 bg-white text-[11px]" />
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-8 space-y-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="text-[11px] font-bold text-[#7c2d12]">Nhãn giai đoạn:</label>
+                                    <input type="text" id="adm-ex-badge" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="text-[11px] font-bold text-[#7c2d12]">Chú thích dưới ảnh:</label>
+                                    <input type="text" id="adm-ex-caption" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-[#7c2d12]">Tiêu đề tác phẩm / lồng kính:</label>
+                                <input type="text" id="adm-ex-title" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs font-semibold" />
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-[#7c2d12]">Tên Tác giả &amp; Năm sinh:</label>
+                                <input type="text" id="adm-ex-author" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs" />
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-[#7c2d12]">Đoạn trích hiển thị trên khung tranh 3D:</label>
+                                <textarea id="adm-ex-preview" rows="3" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs"></textarea>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-[#7c2d12]">Thông tin Tác gia &amp; Vị trí tiến trình:</label>
+                                <textarea id="adm-ex-bio" rows="4" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="text-[11px] font-bold text-[#7c2d12]">Tiêu đề phần Toàn văn:</label>
+                                    <input type="text" id="adm-ex-workheading" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="text-[11px] font-bold text-[#7c2d12]">Nguồn tư liệu:</label>
+                                    <input type="text" id="adm-ex-sourcetype" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-[#7c2d12]">Toàn văn Bài thơ / Đoạn trích tác phẩm:</label>
+                                <textarea id="adm-ex-fulltext" rows="6" class="w-full mt-0.5 px-3 py-1.5 rounded-lg border border-amber-900/25 bg-white text-xs font-literary"></textarea>
+                            </div>
+                            <button type="button" onclick="saveAdminExhibit()" id="btn-adm-save-ex" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#991b1b] to-[#b45309] hover:from-[#b91c1c] hover:to-[#d97706] text-white font-bold text-xs sm:text-sm shadow-lg">💾 Lưu &amp; Cập Nhật Lên Bảo Tàng 3D</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: QUẢN LÝ 17 CHẶNG HƯỚNG DẪN VIÊN -->
+                <div id="adm-panel-stations" class="hidden space-y-4">
+                    <div class="bg-teal-900/5 border border-teal-900/20 rounded-xl p-3 space-y-2">
+                        <label class="block text-xs font-bold text-teal-900">Chọn Chặng tham quan của HDV Mai Anh (17 chặng):</label>
+                        <select id="adm-st-select" onchange="loadStationIntoAdminForm(parseInt(this.value, 10))" class="w-full px-3 py-2 rounded-lg border border-teal-900/30 bg-white text-xs sm:text-sm font-semibold text-[#2c1a12]"></select>
+                    </div>
+
+                    <div class="space-y-3 bg-white border border-amber-900/20 rounded-xl p-4">
+                        <div>
+                            <label class="text-xs font-bold text-[#7c2d12]">Tiêu đề chặng:</label>
+                            <input type="text" id="adm-st-title" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-900/25 bg-[#fdf8ee] text-xs sm:text-sm font-semibold" />
+                        </div>
+                        <div>
+                            <label class="text-xs font-bold text-[#7c2d12]">Lời thuyết minh hiển thị trên bảng HDV:</label>
+                            <textarea id="adm-st-speech" rows="4" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-900/25 bg-[#fdf8ee] text-xs sm:text-sm"></textarea>
+                        </div>
+                        <div class="bg-teal-900/5 border border-teal-900/25 rounded-xl p-3 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-teal-900">🎙️ File ghi âm giọng đọc cho chặng này</span>
+                                <span id="adm-st-audio-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-900/10 text-amber-900 font-bold">Chưa có</span>
+                            </div>
+                            <audio id="adm-st-audio-preview" controls class="w-full h-10 hidden"></audio>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="file" id="adm-st-audio-file" accept="audio/*" class="flex-1 min-w-[200px] text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-700 file:text-white file:font-semibold" />
+                                <button type="button" onclick="uploadAdminStationAudio()" id="btn-adm-up-st-audio" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs">⬆️ Tải file ghi âm</button>
+                                <button type="button" onclick="clearAdminStationAudio()" class="px-3 py-2 rounded-lg bg-red-800/15 hover:bg-red-800/25 text-red-900 font-bold text-xs">🗑️ Xóa ghi âm</button>
+                            </div>
+                            <input type="text" id="adm-st-audio" placeholder="URL file ghi âm chặng này" class="w-full px-3 py-1.5 rounded-lg border border-teal-900/25 bg-white text-xs" />
+                        </div>
+                        <button type="button" onclick="saveAdminStation()" id="btn-adm-save-st" class="w-full py-3 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-600 hover:to-emerald-600 text-white font-bold text-xs sm:text-sm shadow-lg">💾 Lưu Thay Đổi Chặng HDV Này</button>
+                    </div>
+                </div>
+
+                <!-- TAB 3: NHẠC NỀN WEB & DỮ LIỆU GỐC -->
+                <div id="adm-panel-bgm" class="hidden space-y-4">
+                    <div class="bg-white border border-amber-900/20 rounded-xl p-4 space-y-3">
+                        <h3 class="font-literary font-bold text-sm text-[#7c2d12]">🎵 Cập Nhật Nhạc Nền Cho Bảo Tàng</h3>
+                        <audio id="adm-bgm-preview" controls class="w-full h-10"></audio>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="text-xs font-bold text-[#7c2d12]">Tên bài nhạc nền:</label>
+                                <input type="text" id="adm-bgm-name" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-900/25 bg-[#fdf8ee] text-xs" />
+                            </div>
+                            <div>
+                                <label class="text-xs font-bold text-[#7c2d12]">Link file nhạc (.mp3):</label>
+                                <input type="text" id="adm-bgm-url" class="w-full mt-1 px-3 py-2 rounded-lg border border-amber-900/25 bg-[#fdf8ee] text-xs" />
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="file" id="adm-bgm-file" accept="audio/*" class="flex-1 min-w-[200px] text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-amber-700 file:text-white file:font-semibold" />
+                            <button type="button" onclick="uploadAdminBgmFile()" id="btn-adm-up-bgm" class="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-white font-bold text-xs">⬆️ Tải nhạc mới lên</button>
+                        </div>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="saveAdminBgm()" id="btn-adm-save-bgm" class="flex-1 py-2.5 rounded-xl bg-[#7c2d12] hover:bg-[#9a3412] text-white font-bold text-xs">💾 Lưu &amp; Áp Dụng Nhạc Nền Mới</button>
+                            <button type="button" onclick="resetDefaultBgm()" class="px-4 py-2.5 rounded-xl bg-amber-900/15 hover:bg-amber-900/25 text-[#451a03] font-bold text-xs">↺ Mặc định (Hello Vietnam)</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-900/5 border border-amber-900/25 rounded-xl p-4 space-y-2.5">
+                        <h3 class="font-literary font-bold text-sm text-[#7c2d12]">🗄️ Đồng Bộ &amp; Khởi Tạo Database D1</h3>
+                        <p class="text-xs text-[#5c3a21] leading-relaxed">
+                            Nếu Database D1 mới tạo chưa có sẵn 15 tác phẩm &amp; 17 chặng HDV, bấm nút bên dưới để nạp dữ liệu gốc vào D1 (hoặc khôi phục lại từ đầu).
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="seedDefaultsToDB(false, true)" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs">📥 Nạp dữ liệu gốc (không ghi đè mục đã sửa)</button>
+                            <button type="button" onclick="if(confirm('Bạn có chắc muốn đặt lại toàn bộ 15 tác phẩm & 17 chặng về mặc định ban đầu?')) seedDefaultsToDB(true, true)" class="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-700 text-white font-bold text-xs">⚠️ Đặt lại toàn bộ về mặc định</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ĐIỀU KHIỂN CẢM ỨNG ĐIỆN THOẠI -->
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div id="mobile-actions">
@@ -439,6 +651,11 @@
     </div>
 
     <script>
+        const API_BASE = (location.hostname.endsWith('.workers.dev') || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+            ? ''
+            : 'https://baotang-api.maytinhgd001.workers.dev';
+        const ADMIN_TOKEN_KEY = 'dn_museum_admin_token_v1';
+
         const IS_TOUCH_OR_MOBILE = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth <= 820;
         const MUSEUM_CONFIG = { width: 38, depth: 38, wallHeight: 8.2, playerRadius: 0.45, walkSpeed: 5.8, runSpeed: 10.2, jumpForce: 7.4, gravity: 20.0 };
 
@@ -450,7 +667,6 @@
             4: 'Giai đoạn IV (Sau 1975 – Nay • Đổi mới)'
         };
 
-        // CÁC ĐIỂM ĐỊA DANH VĂN HỌC TRÊN LỒNG KÍNH SA BÀN CHIẾN KHU Đ
         const SA_BAN_LIT_POINTS = [
             { id: 'ma_da', name: 'Rừng Mã Đà — “Trên mảnh đất này” (Hoàng Văn Bổn)', shortName: 'Rừng Mã Đà (Hoàng Văn Bổn)', category: 'Văn xuôi Chiến khu Đ', x: 13, z: -20, labelH: 6.2, hasFlag: false, hasHuts: false, description: 'Không gian rừng già Mã Đà là bối cảnh sử thi trong các tiểu thuyết “Trên mảnh đất này”, “Mùa mưa”, “Bông hường bông cúc”, “Lũ chúng tôi”, “Nhớ rừng xưa” của Hoàng Văn Bổn – “Nhà văn của đất và người Chiến khu Đ”.', geo: 'Vùng rừng đại ngàn phía Bắc Sa bàn Chiến khu Đ.' },
             { id: 'song_dong_nai', name: 'Sông Đồng Nai — “Bên bờ sông xanh” & “Nhớ Bắc” (Huỳnh Văn Nghệ)', shortName: 'Sông Đồng Nai (Huỳnh Văn Nghệ)', category: 'Thi tướng Chiến khu xanh', x: 30, z: 4, labelH: 5.2, hasFlag: false, hasHuts: false, description: 'Thi tướng Huỳnh Văn Nghệ là người “chép sử Chiến khu Đ bằng thơ”, lí giải nguồn gốc chữ “Đ” bất khuất qua các bài thơ “Chiến khu Đ”, “Chiến khu Đ chống bão”, “Du kích Đồng Nai”, “Sông Đồng Nai”, “Bên bờ sông xanh”, “Nhớ Bắc”.', geo: 'Dòng sông Đồng Nai chảy qua vùng Chiến khu Đ.' },
@@ -462,11 +678,9 @@
             { id: 'tri_an', name: 'Hồ Trị An & Vĩnh Cửu — “Chiến khu Đ anh hùng” (2018)', shortName: 'Vĩnh Cửu (Đương đại)', category: 'Tuyển tập VHNT', x: 18, z: 15, labelH: 5.0, hasFlag: false, hasHuts: false, description: 'Tuyển tập “Chiến khu Đ anh hùng” (NXB Đồng Nai, 2018) cùng các bút kí, truyện ngắn sau 1975 của Trần Thu Hằng, Nguyễn Một, Đàm Chu Văn viết về kí ức rừng Mã Đà và sức sống đổi mới hôm nay.', geo: 'Vùng Vĩnh Cửu – Hồ Trị An trên sa bàn.' }
         ];
 
-        // 15 ĐIỂM TRƯNG BÀY THEO ĐÚNG TRÌNH TỰ 4 FILE TÀI LIỆU
         const LITERARY_EXHIBITS = [
-            // 1. LỒNG KÍNH BẮC: CỘI NGUỒN VĂN HIẾN TRẤN BIÊN (1715) & VĂN HỌC DÂN GIAN
             {
-                id: 1, stage: 0, isVanMieuGlass: true, mapPos: [0, -10.2], lookAngle: 0,
+                id: 1, stage: 0, isVanMieuGlass: true, mapPos: [0, -10.2], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/85/Nh%C3%A0_th%E1%BB%9D_ch%C3%ADnh_V%C4%83n_mi%E1%BA%BFu_Tr%E1%BA%A5n_Bi%C3%AAn.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/2/21/V%C4%83n_Mi%E1%BA%BFu_M%C3%B4n.jpg',
                 badge: 'Khởi Nguồn Văn Hiến (1715) & Dân Gian',
@@ -482,9 +696,8 @@
                     '2. Văn bia tại Văn Miếu Trấn Biên (lời Thân Nhân Trung, 1484):\n“Hiền tài là nguyên khí của quốc gia.\nNguyên khí thịnh thì thế nước mạnh mà hưng thịnh;\nNguyên khí suy thì thế nước yếu mà thấp hèn.”\n\n' +
                     '3. Trích Văn bia “Biên Hòa – Đồng Nai 300 năm” (Huỳnh Ngọc Trảng):\n“Rừng hoang chờ đợi mỏi mòn một áng khói lam chiều từ bếp ấm; sông xanh khao khát một tiếng chèo khua / Cọp, sấu thét gầm: muông thú chưa người cai quản / Mặt đất âm u: không kẻ vạch lá bẻ gai...”'
             },
-            // 2. GIAI ĐOẠN I: KHỞI NGUỒN – 1858 (THỜI KÌ TRUNG ĐẠI)
             {
-                id: 2, stage: 1, mapPos: [-16.2, 11.5], lookAngle: -Math.PI / 2,
+                id: 2, stage: 1, mapPos: [-16.2, 11.5], lookAngle: -Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/vi/0/07/Trinh_Hoai_Duc.JPG',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/e/e3/M%E1%BB%99_Tr%E1%BB%8Bnh_Ho%C3%A0i_%C4%90%E1%BB%A9c.jpg',
                 badge: 'Giai đoạn I: Khởi nguồn – 1858 (Trung đại)',
@@ -500,8 +713,9 @@
                     '2. Chu thổ sử vân (Cày mây trên đất son):\nMiêu tả vẻ đẹp trù phú của vùng đất đỏ Trấn Biên và cảnh lao động cần cù, thanh bình buổi đầu lập nghiệp.'
             },
             {
-                id: 3, stage: 1, mapPos: [-16.2, 4.0], lookAngle: -Math.PI / 2,
+                id: 3, stage: 1, mapPos: [-16.2, 4.0], lookAngle: -Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/T%C6%B0%E1%BB%A3ng_Th%C6%B0%E1%BB%A3ng_th%C6%B0_L%C3%AA_Quang_%C4%90%E1%BB%8Bnh_t%E1%BA%A1i_V%C6%B0%E1%BB%9Dn_t%C6%B0%E1%BB%A3ng_Danh_nh%C3%A2n_Tr%E1%BA%A5n_Bi%C3%AAn%2C_TP_Bi%C3%AAn_H%C3%B2a%2C_%C4%90%E1%BB%93ng_Nai%2C_Vi%E1%BB%87t_Nam_Oct_2020.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Giai đoạn I: Khởi nguồn – 1858 (Trung đại)',
                 title: 'Lê Quang Định — “Triêu Họa Hứng” & “Hoa Nguyên Thi Thảo”',
                 author: 'Lê Quang Định (1759 – 1813) • Nhóm Gia Định Tam Gia',
@@ -515,8 +729,9 @@
                     'Giá trị nghệ thuật:\nBức tranh thủy mặc buổi sớm trên sông nước Trấn Biên – Đồng Nai: mây trắng cuộn bay vời vợi, nước biếc cuồn cuộn trôi, thi nhân gọi đồng tử mở tập họa để chấm phá nét tùng thu, phản ánh cuộc sống an hòa buổi đầu mở cõi.'
             },
             {
-                id: 4, stage: 1, mapPos: [-16.2, -3.5], lookAngle: -Math.PI / 2,
+                id: 4, stage: 1, mapPos: [-16.2, -3.5], lookAngle: -Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/8/87/T%C6%B0%E1%BB%A3ng_Th%C6%B0%E1%BB%A3ng_th%C6%B0_Ng%C3%B4_Nh%C6%A1n_T%E1%BB%8Bnh_t%E1%BA%A1i_V%C6%B0%E1%BB%9Dn_t%C6%B0%E1%BB%A3ng_Danh_nh%C3%A2n_Tr%E1%BA%A5n_Bi%C3%AAn%2C_TP_Bi%C3%AAn_H%C3%B2a%2C_%C4%90%E1%BB%93ng_Nai%2C_Vi%E1%BB%87t_Nam_Oct_2020.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Giai đoạn I: Khởi nguồn – 1858 (Trung đại)',
                 title: 'Ngô Nhân Tịnh & Bình Dương Thi Xã (“Gia Định Tam Gia”)',
                 author: 'Ngô Nhân Tịnh (1761 – 1813) • Nhóm Gia Định Tam Gia',
@@ -528,9 +743,8 @@
                 fullText:
                     'Phiên âm:\nVạn kim nan mãi cựu thời xuân,\nHồ hải phong trần vị liễu nhân.\nSạ ức tương tư thiên lý thụ,\nMạn thiêu phiền não nhất dư tân.\nThủy vô ngưng trệ trường hoài trí,\nSơn bất thiên di tĩnh dưỡng nhân.\nKhởi độc tại triều năng ái quốc,\nThiên nhai hải giác diệc nhân thần.\n\nDịch nghĩa:\nMong trí tuệ luôn trôi chảy như nước, đức nhân vững chãi như núi. Chẳng phải chỉ nơi triều đình mới yêu nước, dù nơi chân trời góc biển vẫn vẹn tấm lòng trung.'
             },
-            // 3. GIAI ĐOẠN II: 1858 – 1930 (CHỐNG THỰC DÂN PHÁP)
             {
-                id: 5, stage: 2, mapPos: [-16.2, -11.5], lookAngle: -Math.PI / 2,
+                id: 5, stage: 2, mapPos: [-16.2, -11.5], lookAngle: -Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/d/d7/Ch%C3%A2n_dung_Nguy%E1%BB%85n_%C4%90%C3%ACnh_Chi%E1%BB%83u.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/f/f8/T%C6%B0%E1%BB%A3ng_Nguy%E1%BB%85n_%C4%90%C3%ACnh_Chi%E1%BB%83u.jpg',
                 badge: 'Giai đoạn II: 1858 – 1930 (Chống Pháp)',
@@ -545,7 +759,7 @@
                     '“Tan chợ vừa nghe tiếng súng Tây,\nMột bàn cờ thế phút sa tay.\nBỏ nhà lũ trẻ lơ xơ chạy,\nMất ổ bầy chim dáo dác bay.\nBến Nghé của tiền tan bọt nước,\nĐồng Nai tranh ngói nhuốm màu mây.\nHỏi trang dẹp loạn rày đâu vắng,\nNỡ để dân đen mắc nạn này!”\n\n— Tuyên ngôn cầm bút của Cụ Đồ Chiểu:\n“Chở bao nhiêu đạo thuyền không khẳm\nĐâm mấy thằng gian bút chẳng tà.”'
             },
             {
-                id: 6, stage: 2, mapPos: [-11.5, -16.2], lookAngle: 0,
+                id: 6, stage: 2, mapPos: [-11.5, -16.2], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/6/6c/Ch%C3%A2n_dung_B%C3%B9i_H%E1%BB%AFu_Ngh%C4%A9a.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/0/0a/T%C6%B0%E1%BB%A3ng_B%C3%B9i_H%E1%BB%AFu_Ngh%C4%A9a_3.jpg',
                 badge: 'Giai đoạn II: 1858 – 1930 (Chống Pháp)',
@@ -560,9 +774,8 @@
                     '1. Biên Hòa phong cảnh (Bùi Thoại Tường):\n“Trên hòn Long Ẩn dưới truông voi,\nPhong cảnh Đồng Nai thú mặn mòi.\nĐá lập hình nghê nằm ngoái cổ,\nHàng giăng sông rắn chảy theo còi.\nLòng dân trung hậu danh còn tạc,\nĐất nước anh linh dấu hãy soi.\nĐồ sộ trời Nam xây cõi thọ,\nNon sông một thước đáng ngàn thoi.”\n\n' +
                     '2. Long Thành Phước Tuy đồ trung cảm hoài (Nguyễn Thông – trích dịch):\n“Không biết ve sầu kêu ở chốn nào,\nBuổi chiều tối, tiếng kêu càng thêm bi thương...”'
             },
-            // 4. GIAI ĐOẠN III: 1930 – 1975 ("TỨ TRỤ" BIÊN HÒA XƯA & CHIẾN KHU Đ)
             {
-                id: 7, stage: 3, mapPos: [-4.2, -16.2], lookAngle: 0,
+                id: 7, stage: 3, mapPos: [-4.2, -16.2], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://photo-baomoi.bmcdn.me/w500_r1/2017_12_28_318_24442432/602d52c97c8a95d4cc9b.jpg',
                 portraitFallbackUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
                 badge: 'Giai đoạn III: 1930 – 1975 • Tứ Trụ Biên Hòa',
@@ -578,7 +791,7 @@
                     '2. Trích “Bên bờ sông xanh”:\n“Tôi là người lăn lóc giữa đường trần / Không phân biệt lúc mài gươm múa bút / Đời chiến sĩ máu hòa lệ, mực / Còn yêu thương là chiến đấu không thôi.”'
             },
             {
-                id: 8, stage: 3, mapPos: [4.2, -16.2], lookAngle: 0,
+                id: 8, stage: 3, mapPos: [4.2, -16.2], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/vi/a/a8/L%C3%BD_V%C4%83n_S%C3%A2m.jpg',
                 portraitFallbackUrl: 'https://baotangvanhoc.vn/wp-content/uploads/2022/02/Nha-van-Ly-Van-Sam-1-373x500.jpg',
                 badge: 'Giai đoạn III: 1930 – 1975 • Tứ Trụ Biên Hòa',
@@ -593,8 +806,9 @@
                     '“Phụng dừng ngựa lại dưới chân một trái đồi nhỏ để tìm phương hướng. Nàng nhìn quanh mình, chỉ thấy rừng cây trùng điệp chìm trong bóng tối mênh mang và ngửa mặt lên cao cũng vẫn một vòm trời chót vót tối om như địa ngục. Phụng bắt đầu thấy bối rối mặc dầu xưa nay nàng vẫn có tiếng là gan góc. Nàng bắt loa hú dài một tiếng: rừng sâu đem tiếng vang trả lại cho nàng...”'
             },
             {
-                id: 9, stage: 3, mapPos: [11.5, -16.2], lookAngle: 0,
+                id: 9, stage: 3, mapPos: [11.5, -16.2], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/9/9c/HOANG_VAN_BON_2.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Giai đoạn III: 1930 – 1975 • Tứ Trụ Biên Hòa',
                 title: 'Hoàng Văn Bổn — “Trên Mảnh Đất Này” & “Nhà Văn Chiến Khu Đ”',
                 author: 'Hoàng Văn Bổn (1930 – 2006) • Vĩnh Cửu, Đồng Nai',
@@ -607,7 +821,7 @@
                     '“Ơi Đồng Nai quê hương ta đó\nĐâu bốn mùa nước đỏ trào sôi\nCòn đâu thuở mẹ ta ngồi\nĐãi vàng trong cát\nLở, bồi tháng năm?\nĐồng Nai sông hỡi sông hời!”\n\n— Các tác phẩm “Trên mảnh đất này”, “Bông hường bông cúc”, “Mùa mưa”, “Lũ chúng tôi” giàu chất tự truyện về vùng đất Bình Long – Tân Uyên, cái nôi của Chiến khu Đ.'
             },
             {
-                id: 10, stage: 3, mapPos: [16.2, -11.5], lookAngle: Math.PI / 2,
+                id: 10, stage: 3, mapPos: [16.2, -11.5], lookAngle: Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://hopamviet.vn/assets/images/composers/BinhNguyenLoc.JPG',
                 portraitFallbackUrl: 'https://www.dtbooks.com.vn/images/authors/tai-xuong-17_1557995247.jpg',
                 badge: 'Giai đoạn III: 1930 – 1975 • Tứ Trụ Biên Hòa',
@@ -621,10 +835,10 @@
                 fullText:
                     '“– Hôm qua tôi đi trên đường Biên Hòa, thấy chuyện nầy đáng chú ý lắm là ở làng Xuân Trường, dựa hai bên đường, nhà mới, cất lên rất nhiều, trông vui hết sức.\n– Yên giặc rồi dân trở về xứ cũ à?\n– Không, chỗ đó ngày xưa, hồi tiền chiến, không có nhà... Một nếp nhà con con, xinh xắn, vén khéo, giữa một miếng vườn mới lập, cây còn non như cuộc đời chớm nở. Nó trẻ và mạnh làm sao!”'
             },
-            // 5. LỒNG KÍNH SA BÀN CHIẾN KHU Đ (TRUNG TÂM) & CHUYÊN ĐỀ CHIẾN KHU Đ
             {
-                id: 11, stage: 3, mapPos: [16.2, -3.5], lookAngle: Math.PI / 2,
+                id: 11, stage: 3, mapPos: [16.2, -3.5], lookAngle: Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://thumb.wikimedia.org/wikipedia/vi/thumb/8/83/Nh%C3%A0_th%C6%A1_Giang_Nam.jpg/250px-Nh%C3%A0_th%C6%A1_Giang_Nam.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Giai đoạn III: Chuyên đề Thơ Ca Chiến Khu Đ',
                 title: 'Giang Nam, Chế Lan Viên & Xuân Diệu — Thơ Ca Về Chiến Khu Đ',
                 author: 'Giang Nam (Khánh Hòa) • Chế Lan Viên • Xuân Diệu',
@@ -637,8 +851,9 @@
                     '“Năm xưa qua miền Đông,\nGhé quê em ăn sầu riêng, măng cụt...\nÔi quê em xưa sỏi đá khô cằn,\nGiờ mát cao su, lừng hương bưởi nở,\nCam quýt, lêkima, vườn nối tiếp vườn.\n\nNăm nay lại về miền Đông giữa mùa lá hoa đâm chồi nẩy lộc...\nNhững vườn sầu riêng khô cành trụi lá.\nLúa Phước Tân gục đầu không dậy nữa,\nCao su Long Thành run rẩy cánh tay xương...\n\nCây chết rồi ta sẽ trồng cây khác,\nĐất chết rồi ta lại bón lại vun,\nAnh sẽ giữ trời xanh cho em cấy em trồng,\nTrái sẽ chín ngọt ngào như sữa mẹ...”'
             },
             {
-                id: 12, stage: 3, mapPos: [16.2, 4.0], lookAngle: Math.PI / 2,
+                id: 12, stage: 3, mapPos: [16.2, 4.0], lookAngle: Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/c/cb/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28r%E1%BB%ABng_M%C3%A3_%C4%90%C3%A0%29.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Giai đoạn III: Chuyên đề Văn Xuôi Chiến Khu Đ',
                 title: 'Nam Hà, Trần Bạch Đằng, Thanh Hương & Nguyễn Hùng',
                 author: 'Văn xuôi Kháng chiến viết về Đồng Nai & Chiến khu Đ',
@@ -651,9 +866,8 @@
                     'Trong giai đoạn 1945 – 1975, văn học trở thành “vũ khí trên mặt trận văn hóa”. Bên cạnh “Tứ trụ” Biên Hòa xưa, các tác giả từ nhiều vùng miền đã khắc họa chân thực và hào hùng cuộc chiến đấu trên đất Đồng Nai và Chiến khu Đ:\n\n' +
                     '• Nam Hà — “Đất miền Đông”, “Mùa rẫy”.\n• Trần Bạch Đằng — “Trên bờ Đồng Nai”.\n• Thanh Hương — “Lưỡi mác xung kích”.\n• Nguyễn Hùng — Hồi kí “Chiến khu Đ của tôi”.\n\nTất cả được tuyển chọn trong “Chiến khu Đ anh hùng – Tuyển tập Văn học Nghệ thuật” (NXB Đồng Nai, 2018).'
             },
-            // 6. GIAI ĐOẠN IV: SAU 1975 – NAY (THỜI KÌ ĐỔI MỚI & ĐƯƠNG ĐẠI)
             {
-                id: 13, stage: 4, mapPos: [16.2, 11.5], lookAngle: Math.PI / 2,
+                id: 13, stage: 4, mapPos: [16.2, 11.5], lookAngle: Math.PI / 2, audioUrl: '',
                 portraitUrl: 'https://cdn.anninhthudo.vn/images/TxdZwsk1Wx4jEL3aSnqVzg7FWMZv3L7CdxI8YQcMs8PKTthhAkZf_RPRXc6jx0HEPXhzLgrAMYg46lXSzVrGnA/khoivu.jpg.webp',
                 portraitFallbackUrl: 'https://www.vanchuongviet.org/data/images/201110/tacgia/khoivu_25028628111.jpg',
                 badge: 'Giai đoạn IV: Sau 1975 (Thời kì Đổi mới)',
@@ -668,7 +882,7 @@
                     '“Hai Thìn trở về làng biển Cát... Tận đến lúc Hai Thìn tuyên bố:\n– Tôi trở lại sống chết với bà con, sống chết với Biển cả!\nGió biển ào vào từ ngoài khơi hỏi anh:\n– Vua biển có khỏe không?\nAnh trả lời theo cách của mình:\n– Vẫn chưa ai vật ta chết nổi!\nGió biển dâng anh vị mặn của muối:\n– Hãy nếm đi vua biển! Cho da thịt hồng hào săn chắc lại!\nAnh cảm ơn theo cách của mình:\n– Nói với Biển cả dùm ta: ta là một hạt muối của Biển cả!”'
             },
             {
-                id: 14, stage: 4, mapPos: [11.5, 16.2], lookAngle: Math.PI,
+                id: 14, stage: 4, mapPos: [11.5, 16.2], lookAngle: Math.PI, audioUrl: '',
                 portraitUrl: 'https://hvhnt.dongnai.gov.vn/TinTucHinhAnh/dongnai/2839.%C4%91%C3%A0m%20chu%20v%C4%83n%20-%201%20cxs.jpg',
                 portraitFallbackUrl: 'https://trieuxuan.vn/datafiles/img_data/images/DCVan2.jpg',
                 badge: 'Giai đoạn IV: Sau 1975 đến nay (Thơ Đương đại)',
@@ -683,10 +897,10 @@
                     '1. Thả diều bên dòng sông quê hương (Đàm Chu Văn):\n“Em buông lên cánh diều\nSông nối dài tay gió\nNhững buổi chiều thong thả\nSông chơi diều cùng em.\n\nBay lên! Kìa bay lên!\nNhững cánh bay ngũ sắc\nTrời quê hương xanh ngắt\nNhững tiếng cười chao nghiêng.\n\nBay lên! Kìa bay lên!\nKiễng chân, reo mắt phố\nThắm tươi khăn quàng đỏ\nTung tăng buổi tan trường.”\n\n' +
                     '2. Trích “Sông Buông” (Thanh Trắc Nguyễn Văn):\n“Thuyền em rời bến sông Buông\nChở trăng, chẳng chở nỗi buồn tôi theo.\nSương giăng bàng bạc mái chèo,\nSóng oằn mặt nước, sóng leo mạn thuyền...”'
             },
-            // 7. LỒNG KÍNH SA BÀN CHIẾN KHU Đ (TRUNG TÂM SẢNH)
             {
-                id: 15, isSaBan: true, stage: 3, mapPos: [0, 4.6], lookAngle: 0,
+                id: 15, isSaBan: true, stage: 3, mapPos: [0, 4.6], lookAngle: 0, audioUrl: '',
                 portraitUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Chi%E1%BA%BFn_Khu_%C4%90_n%C4%83m_2019_%28bi%E1%BB%83u_t%C6%B0%E1%BB%A3ng%29_%281%29.jpg',
+                portraitFallbackUrl: '',
                 badge: 'Lồng Kính Trung Tâm • Văn Học Chiến Khu Đ',
                 title: 'Sa Bàn Không Gian Văn Học Chiến Khu Đ (Mã Đà – Sông Đồng Nai)',
                 author: '8 Điểm Địa Danh Gắn Với Tác Phẩm Văn Học Chiến Khu Đ',
@@ -714,29 +928,38 @@
         ];
 
         const TOUR_ITINERARY = [
-            { id: 'welcome', title: 'Chào mừng tới Bảo Tàng Văn Học Đồng Nai', exhibitIdx: null, waypoints: [[1.3, 12.2]], face: [0, 14.5], speech: 'Xin chào quý khách! Tôi là Mai Anh, hướng dẫn viên Bảo Tàng Văn Học Đồng Nai 3D. Chúng ta sẽ tham quan theo đúng trình tự 4 giai đoạn: Khởi nguồn – 1858, 1858 – 1930, 1930 – 1975 (Tứ trụ & Lồng kính Chiến khu Đ), và Sau 1975 – Nay!' },
-            { id: 'saban_ckd', title: 'Lồng kính Trung tâm: Sa bàn Văn học Chiến khu Đ', exhibitIdx: 14, waypoints: [[0, 4.8]], face: [0, 0], speech: 'Ngay giữa sảnh là Lồng kính Sa bàn Văn học Chiến khu Đ với rừng Mã Đà, sông Đồng Nai, hồ Trị An và các lá cờ đỏ sao vàng. 8 bảng tên trên sa bàn gắn liền với những trang thơ văn bất hủ của Huỳnh Văn Nghệ, Hoàng Văn Bổn, Lý Văn Sâm, Giang Nam, Nam Hà!' },
-            { id: 'st1_trinh', title: 'Giai đoạn I (Khởi nguồn–1858): Trịnh Hoài Đức', exhibitIdx: 1, waypoints: [[-6.0, 5.0], [-13.5, 11.5]], face: [-18.5, 11.5], speech: 'Mở đầu Giai đoạn I (Khởi nguồn – 1858) ở Cánh Tây! Danh nhân Trịnh Hoài Đức — người Trấn Biên – Biên Hòa, thủ lĩnh nhóm Gia Định tam gia với Gia Định thành thông chí, Cấn Trai thi tập, Tân Triều đãi độ và Chu thổ sử vân.' },
-            { id: 'st1_le', title: 'Giai đoạn I: Lê Quang Định — Triêu họa hứng', exhibitIdx: 2, waypoints: [[-13.5, 4.0]], face: [-18.5, 4.0], speech: 'Tiếp theo là Thượng thư Lê Quang Định với tác phẩm Triêu họa hứng (Cảm hứng vẽ tranh buổi sớm), vẽ nên bức tranh thủy mặc thanh bình của làng quê Trấn Biên – Đồng Nai.' },
-            { id: 'st1_ngo', title: 'Giai đoạn I: Ngô Nhân Tịnh & Bình Dương Thi Xã', exhibitIdx: 3, waypoints: [[-13.5, -3.5]], face: [-18.5, -3.5], speech: 'Cùng Trịnh Hoài Đức và Lê Quang Định, Ngô Nhân Tịnh lập nên Bình Dương thi xã, tạo thành bộ ba Gia Định tam gia mở đầu dòng văn học viết Nam Bộ.' },
-            { id: 'st2_chieu', title: 'Giai đoạn II (1858–1930): Nguyễn Đình Chiểu', exhibitIdx: 4, waypoints: [[-13.5, -11.5]], face: [-18.5, -11.5], speech: 'Sang Giai đoạn II (1858 – 1930): thời kì “khổ nhục nhưng vĩ đại”. Nguyễn Đình Chiểu biến văn chương thành vũ khí chiến đấu với bài thơ Chạy giặc (“Đồng Nai tranh ngói nhuốm màu mây”) và Văn tế nghĩa sĩ trận vong lục tỉnh.' },
-            { id: 'st2_others', title: 'Giai đoạn II: Bùi Hữu Nghĩa, Nguyễn Thông, Bùi Thoại Tường', exhibitIdx: 5, waypoints: [[-11.5, -13.5]], face: [-11.5, -18.5], speech: 'Đồng hành trong giai đoạn chống Pháp là Bùi Hữu Nghĩa (Văn tế vợ), Nguyễn Thông (Long Thành Phước Tuy đồ trung cảm hoài) và Bùi Thoại Tường (Biên Hòa phong cảnh).' },
-            { id: 'lkp_tranbien', title: 'Lồng kính Bắc: Cội nguồn Văn hiến Trấn Biên (1715)', exhibitIdx: 0, waypoints: [[-5.5, -12.5], [0, -10.2]], face: [0, -12.8], speech: 'Trước mặt quý khách là Lồng kính Cội nguồn Văn hiến Trấn Biên (1715) trưng bày sách cổ Gia Định thành thông chí, nghiên mực bút lông, gắn với ca dao “Đồng Nai gạo trắng nước trong” và Văn bia 300 năm.' },
-            { id: 'st3_nghe', title: 'Giai đoạn III (1930–1975): Tứ Trụ — Huỳnh Văn Nghệ', exhibitIdx: 6, waypoints: [[-4.2, -14.2]], face: [-4.2, -18.5], speech: 'Bước sang Giai đoạn III (1930 – 1975)! Đầu tiên trong “Tứ trụ” Biên Hòa xưa là Thi tướng Huỳnh Văn Nghệ — tác giả Nhớ Bắc, Sông Đồng Nai, Bên bờ sông xanh và hồi kí Quê hương rừng thẳm sông dài.' },
-            { id: 'st3_sam', title: 'Giai đoạn III: Tứ Trụ — Lý Văn Sâm (Văn đàn Sông Phố)', exhibitIdx: 7, waypoints: [[4.2, -14.2]], face: [4.2, -18.5], speech: 'Thứ hai trong Tứ trụ là nhà văn Lý Văn Sâm — người lập Văn đàn Sông Phố tại Biên Hòa và nổi tiếng với dòng Truyện đường rừng (Kòn Trô).' },
-            { id: 'st3_bon', title: 'Giai đoạn III: Tứ Trụ — Hoàng Văn Bổn', exhibitIdx: 8, waypoints: [[11.5, -14.2]], face: [11.5, -18.5], speech: 'Thứ ba là nhà văn Hoàng Văn Bổn — “Nhà văn của đất và người Chiến khu Đ” với Trên mảnh đất này, Bông hường bông cúc, Mùa mưa, Lũ chúng tôi.' },
-            { id: 'st3_loc', title: 'Giai đoạn III: Tứ Trụ — Bình Nguyên Lộc', exhibitIdx: 9, waypoints: [[13.5, -11.5]], face: [18.5, -11.5], speech: 'Thứ tư trong Tứ trụ Biên Hòa xưa là nhà văn Bình Nguyên Lộc — tác giả tiểu thuyết Đò dọc và công trình biên khảo Thổ ngơi Đồng Nai.' },
-            { id: 'st3_ckd_tho', title: 'Chuyên đề Chiến khu Đ: Giang Nam, Chế Lan Viên, Xuân Diệu', exhibitIdx: 10, waypoints: [[13.5, -3.5]], face: [18.5, -3.5], speech: 'Tiếp nối dòng thơ Chiến khu Đ là Giang Nam với bài thơ “Giữ lấy màu xanh”, cùng Chế Lan Viên (Lên miền Đông) và Xuân Diệu (Miền Đông).' },
-            { id: 'st3_ckd_vx', title: 'Chuyên đề Chiến khu Đ: Văn xuôi Nam Hà, Trần Bạch Đằng...', exhibitIdx: 11, waypoints: [[13.5, 4.0]], face: [18.5, 4.0], speech: 'Về văn xuôi viết về Đồng Nai và Chiến khu Đ có Nam Hà (Đất miền Đông, Mùa rẫy), Trần Bạch Đằng (Trên bờ Đồng Nai), Thanh Hương (Lưỡi mác xung kích) và Nguyễn Hùng (Chiến khu Đ của tôi).' },
-            { id: 'st4_vx', title: 'Giai đoạn IV (Sau 1975): Khôi Vũ & Văn Xuôi Đổi Mới', exhibitIdx: 12, waypoints: [[13.5, 11.5]], face: [18.5, 11.5], speech: 'Giai đoạn IV (Sau 1975 – Thời kì Đổi mới): Nhiều tác giả tài năng như Khôi Vũ (Lời nguyền hai trăm năm), Lê Đăng Kháng, Thu Trân, Nguyễn Một, Nguyễn Trí, Trần Thu Hằng...' },
-            { id: 'st4_tho', title: 'Giai đoạn IV: Đàm Chu Văn & Thơ Ca Đương Đại', exhibitIdx: 13, waypoints: [[11.5, 13.5]], face: [11.5, 18.5], speech: 'Khép lại lộ trình là dòng thơ đương đại tôn vinh 300 năm Trấn Biên – Đồng Nai: Đàm Chu Văn (Thả diều bên dòng sông quê hương, Viếng mộ Trịnh Hoài Đức), Thanh Trắc Nguyễn Văn (Sông Buông), Vân Long (Chiều Đồng Nai), Lê Thanh Xuân (Cù lao Phố)...' },
-            { id: 'farewell', title: 'Hoàn thành 17 Trạm Tiến Trình Văn Học Đồng Nai', exhibitIdx: null, waypoints: [[4.5, 12.0], [0, 12.0]], face: [0, 14.5], speech: 'Quý khách đã hoàn thành trọn vẹn 17 trạm theo đúng tiến trình Văn học Đồng Nai! Hãy mở nút 📜 Tiến trình hoặc ❓ Đố vui để ôn tập nhé!' }
+            { id: 'welcome', title: 'Chào mừng tới Bảo Tàng Văn Học Đồng Nai', exhibitIdx: null, audioUrl: '', waypoints: [[1.3, 12.2]], face: [0, 14.5], speech: 'Xin chào quý khách! Tôi là Mai Anh, hướng dẫn viên Bảo Tàng Văn Học Đồng Nai 3D. Chúng ta sẽ tham quan theo đúng trình tự 4 giai đoạn: Khởi nguồn – 1858, 1858 – 1930, 1930 – 1975 (Tứ trụ & Lồng kính Chiến khu Đ), và Sau 1975 – Nay!' },
+            { id: 'saban_ckd', title: 'Lồng kính Trung tâm: Sa bàn Văn học Chiến khu Đ', exhibitIdx: 14, audioUrl: '', waypoints: [[0, 4.8]], face: [0, 0], speech: 'Ngay giữa sảnh là Lồng kính Sa bàn Văn học Chiến khu Đ với rừng Mã Đà, sông Đồng Nai, hồ Trị An và các lá cờ đỏ sao vàng. 8 bảng tên trên sa bàn gắn liền với những trang thơ văn bất hủ của Huỳnh Văn Nghệ, Hoàng Văn Bổn, Lý Văn Sâm, Giang Nam, Nam Hà!' },
+            { id: 'st1_trinh', title: 'Giai đoạn I (Khởi nguồn–1858): Trịnh Hoài Đức', exhibitIdx: 1, audioUrl: '', waypoints: [[-6.0, 5.0], [-13.5, 11.5]], face: [-18.5, 11.5], speech: 'Mở đầu Giai đoạn I (Khởi nguồn – 1858) ở Cánh Tây! Danh nhân Trịnh Hoài Đức — người Trấn Biên – Biên Hòa, thủ lĩnh nhóm Gia Định tam gia với Gia Định thành thông chí, Cấn Trai thi tập, Tân Triều đãi độ và Chu thổ sử vân.' },
+            { id: 'st1_le', title: 'Giai đoạn I: Lê Quang Định — Triêu họa hứng', exhibitIdx: 2, audioUrl: '', waypoints: [[-13.5, 4.0]], face: [-18.5, 4.0], speech: 'Tiếp theo là Thượng thư Lê Quang Định với tác phẩm Triêu họa hứng (Cảm hứng vẽ tranh buổi sớm), vẽ nên bức tranh thủy mặc thanh bình của làng quê Trấn Biên – Đồng Nai.' },
+            { id: 'st1_ngo', title: 'Giai đoạn I: Ngô Nhân Tịnh & Bình Dương Thi Xã', exhibitIdx: 3, audioUrl: '', waypoints: [[-13.5, -3.5]], face: [-18.5, -3.5], speech: 'Cùng Trịnh Hoài Đức và Lê Quang Định, Ngô Nhân Tịnh lập nên Bình Dương thi xã, tạo thành bộ ba Gia Định tam gia mở đầu dòng văn học viết Nam Bộ.' },
+            { id: 'st2_chieu', title: 'Giai đoạn II (1858–1930): Nguyễn Đình Chiểu', exhibitIdx: 4, audioUrl: '', waypoints: [[-13.5, -11.5]], face: [-18.5, -11.5], speech: 'Sang Giai đoạn II (1858 – 1930): thời kì “khổ nhục nhưng vĩ đại”. Nguyễn Đình Chiểu biến văn chương thành vũ khí chiến đấu với bài thơ Chạy giặc (“Đồng Nai tranh ngói nhuốm màu mây”) và Văn tế nghĩa sĩ trận vong lục tỉnh.' },
+            { id: 'st2_others', title: 'Giai đoạn II: Bùi Hữu Nghĩa, Nguyễn Thông, Bùi Thoại Tường', exhibitIdx: 5, audioUrl: '', waypoints: [[-11.5, -13.5]], face: [-11.5, -18.5], speech: 'Đồng hành trong giai đoạn chống Pháp là Bùi Hữu Nghĩa (Văn tế vợ), Nguyễn Thông (Long Thành Phước Tuy đồ trung cảm hoài) và Bùi Thoại Tường (Biên Hòa phong cảnh).' },
+            { id: 'lkp_tranbien', title: 'Lồng kính Bắc: Cội nguồn Văn hiến Trấn Biên (1715)', exhibitIdx: 0, audioUrl: '', waypoints: [[-5.5, -12.5], [0, -10.2]], face: [0, -12.8], speech: 'Trước mặt quý khách là Lồng kính Cội nguồn Văn hiến Trấn Biên (1715) trưng bày sách cổ Gia Định thành thông chí, nghiên mực bút lông, gắn với ca dao “Đồng Nai gạo trắng nước trong” và Văn bia 300 năm.' },
+            { id: 'st3_nghe', title: 'Giai đoạn III (1930–1975): Tứ Trụ — Huỳnh Văn Nghệ', exhibitIdx: 6, audioUrl: '', waypoints: [[-4.2, -14.2]], face: [-4.2, -18.5], speech: 'Bước sang Giai đoạn III (1930 – 1975)! Đầu tiên trong “Tứ trụ” Biên Hòa xưa là Thi tướng Huỳnh Văn Nghệ — tác giả Nhớ Bắc, Sông Đồng Nai, Bên bờ sông xanh và hồi kí Quê hương rừng thẳm sông dài.' },
+            { id: 'st3_sam', title: 'Giai đoạn III: Tứ Trụ — Lý Văn Sâm (Văn đàn Sông Phố)', exhibitIdx: 7, audioUrl: '', waypoints: [[4.2, -14.2]], face: [4.2, -18.5], speech: 'Thứ hai trong Tứ trụ là nhà văn Lý Văn Sâm — người lập Văn đàn Sông Phố tại Biên Hòa và nổi tiếng với dòng Truyện đường rừng (Kòn Trô).' },
+            { id: 'st3_bon', title: 'Giai đoạn III: Tứ Trụ — Hoàng Văn Bổn', exhibitIdx: 8, audioUrl: '', waypoints: [[11.5, -14.2]], face: [11.5, -18.5], speech: 'Thứ ba là nhà văn Hoàng Văn Bổn — “Nhà văn của đất và người Chiến khu Đ” với Trên mảnh đất này, Bông hường bông cúc, Mùa mưa, Lũ chúng tôi.' },
+            { id: 'st3_loc', title: 'Giai đoạn III: Tứ Trụ — Bình Nguyên Lộc', exhibitIdx: 9, audioUrl: '', waypoints: [[13.5, -11.5]], face: [18.5, -11.5], speech: 'Thứ tư trong Tứ trụ Biên Hòa xưa là nhà văn Bình Nguyên Lộc — tác giả tiểu thuyết Đò dọc và công trình biên khảo Thổ ngơi Đồng Nai.' },
+            { id: 'st3_ckd_tho', title: 'Chuyên đề Chiến khu Đ: Giang Nam, Chế Lan Viên, Xuân Diệu', exhibitIdx: 10, audioUrl: '', waypoints: [[13.5, -3.5]], face: [18.5, -3.5], speech: 'Tiếp nối dòng thơ Chiến khu Đ là Giang Nam với bài thơ “Giữ lấy màu xanh”, cùng Chế Lan Viên (Lên miền Đông) và Xuân Diệu (Miền Đông).' },
+            { id: 'st3_ckd_vx', title: 'Chuyên đề Chiến khu Đ: Văn xuôi Nam Hà, Trần Bạch Đằng...', exhibitIdx: 11, audioUrl: '', waypoints: [[13.5, 4.0]], face: [18.5, 4.0], speech: 'Về văn xuôi viết về Đồng Nai và Chiến khu Đ có Nam Hà (Đất miền Đông, Mùa rẫy), Trần Bạch Đằng (Trên bờ Đồng Nai), Thanh Hương (Lưỡi mác xung kích) và Nguyễn Hùng (Chiến khu Đ của tôi).' },
+            { id: 'st4_vx', title: 'Giai đoạn IV (Sau 1975): Khôi Vũ & Văn Xuôi Đổi Mới', exhibitIdx: 12, audioUrl: '', waypoints: [[13.5, 11.5]], face: [18.5, 11.5], speech: 'Giai đoạn IV (Sau 1975 – Thời kì Đổi mới): Nhiều tác giả tài năng như Khôi Vũ (Lời nguyền hai trăm năm), Lê Đăng Kháng, Thu Trân, Nguyễn Một, Nguyễn Trí, Trần Thu Hằng...' },
+            { id: 'st4_tho', title: 'Giai đoạn IV: Đàm Chu Văn & Thơ Ca Đương Đại', exhibitIdx: 13, audioUrl: '', waypoints: [[11.5, 13.5]], face: [11.5, 18.5], speech: 'Khép lại lộ trình là dòng thơ đương đại tôn vinh 300 năm Trấn Biên – Đồng Nai: Đàm Chu Văn (Thả diều bên dòng sông quê hương, Viếng mộ Trịnh Hoài Đức), Thanh Trắc Nguyễn Văn (Sông Buông), Vân Long (Chiều Đồng Nai), Lê Thanh Xuân (Cù lao Phố)...' },
+            { id: 'farewell', title: 'Hoàn thành 17 Trạm Tiến Trình Văn Học Đồng Nai', exhibitIdx: null, audioUrl: '', waypoints: [[4.5, 12.0], [0, 12.0]], face: [0, 14.5], speech: 'Quý khách đã hoàn thành trọn vẹn 17 trạm theo đúng tiến trình Văn học Đồng Nai! Hãy mở nút 📜 Tiến trình hoặc ❓ Đố vui để ôn tập nhé!' }
         ];
 
-        // BIẾN TOÀN CỤC
+        const DEFAULT_EXHIBITS = JSON.parse(JSON.stringify(LITERARY_EXHIBITS));
+        const DEFAULT_TOUR_ITINERARY = JSON.parse(JSON.stringify(TOUR_ITINERARY));
+
+        let CURRENT_BGM_URL = 'Hello%20Vietnam.mp3';
+        let CURRENT_BGM_NAME = 'Hello Vietnam (Mặc định)';
+        let serverDbCounts = { exhibits: 0, stations: 0 };
+        let currentModalSaBanSubIdx = -1;
+
+        // BIẾN TOÀN CỤC 3D
         let scene, camera, renderer, clock, maxAnisotropy = 4;
         let playerGroup, playerParts = {}, selectedGender = 'male', selectedEntryMode = 'guided';
         let colliders = [], exhibitSpots = [], interactiveMeshes = [], galleryLights = [];
+        const exhibitVisualRefs = new Map();
         let ambientLight, sunLight, hemiLight, skylightMat, ambientDustPoints;
         let currentNearestExhibit = null, isModalOpen = false, museumStarted = false, lightingMode = 'day';
         const visitedExhibits = new Set();
@@ -752,7 +975,77 @@
         const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
         const joystickInput = { x: 0, y: 0, active: false };
 
-        // ÂM THANH NHẠC NỀN (MP3 + SYNTH NGŨ CUNG ĐÀN TRANH FALLBACK)
+        // =====================================================================
+        // ĐỒNG BỘ DỮ LIỆU TỪ DATABASE D1
+        // =====================================================================
+        async function loadMuseumDataFromServer() {
+            try {
+                const res = await fetch(`${API_BASE}/api/museum-data`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || !data.ok) return;
+
+                if (Array.isArray(data.exhibits) && data.exhibits.length > 0) {
+                    serverDbCounts.exhibits = data.exhibits.length;
+                    data.exhibits.forEach(row => {
+                        const target = LITERARY_EXHIBITS.find(e => e.id === row.id);
+                        if (!target) return;
+                        target.stage = row.stage ?? target.stage;
+                        target.portraitUrl = row.portrait_url ?? target.portraitUrl;
+                        target.portraitFallbackUrl = row.portrait_fallback_url ?? target.portraitFallbackUrl;
+                        target.badge = row.badge ?? target.badge;
+                        target.title = row.title ?? target.title;
+                        target.author = row.author ?? target.author;
+                        target.caption = row.caption ?? target.caption;
+                        target.wallPreview = row.wall_preview ?? target.wallPreview;
+                        target.bio = row.bio ?? target.bio;
+                        target.workHeading = row.work_heading ?? target.workHeading;
+                        target.workSourceType = row.work_source_type ?? target.workSourceType;
+                        target.fullText = row.full_text ?? target.fullText;
+                        target.audioUrl = row.audio_url || '';
+                    });
+                }
+
+                if (Array.isArray(data.tourStations) && data.tourStations.length > 0) {
+                    serverDbCounts.stations = data.tourStations.length;
+                    data.tourStations.forEach(row => {
+                        const idx = (row.sort_order || 1) - 1;
+                        const st = TOUR_ITINERARY[idx];
+                        if (!st) return;
+                        st.title = row.title || st.title;
+                        st.speech = row.speech || st.speech;
+                        st.audioUrl = row.audio_url || '';
+                    });
+                }
+
+                if (data.settings && data.settings.bgm_url) {
+                    CURRENT_BGM_URL = data.settings.bgm_url;
+                    CURRENT_BGM_NAME = data.settings.bgm_name || 'Nhạc nền Bảo tàng';
+                    applyBgmSource(CURRENT_BGM_URL);
+                }
+            } catch (e) {
+                console.warn('Chưa kết nối API D1, dùng dữ liệu mặc định:', e);
+            }
+        }
+
+        function applyBgmSource(url) {
+            const audioEl = document.getElementById('bgm-audio');
+            if (!audioEl || !url) return;
+            usingSynthBgm = false;
+            bgmCandidateIdx = 0;
+            const wasPlaying = musicPlaying;
+            audioEl.pause();
+            audioEl.src = url;
+            audioEl.load();
+            if (wasPlaying) {
+                audioEl.play().catch(() => {
+                    usingSynthBgm = true;
+                    startPentatonicAmbientSynth();
+                });
+            }
+        }
+
+        // ÂM THANH NHẠC NỀN
         let musicPlaying = false, musicVolume = 70, musicMuted = false, synthBgmCtx = null, synthBgmTimer = null, usingSynthBgm = false;
         const BGM_CANDIDATES = ['Hello%20Vietnam.mp3', 'Hello Vietnam.mp3', 'hello-vietnam.mp3'];
         let bgmCandidateIdx = 0;
@@ -760,6 +1053,7 @@
         function setupAudioFallback() {
             const audioEl = document.getElementById('bgm-audio'); if (!audioEl) return;
             audioEl.addEventListener('error', () => {
+                if (CURRENT_BGM_URL && CURRENT_BGM_URL.startsWith('http')) { usingSynthBgm = true; return; }
                 bgmCandidateIdx++;
                 if (bgmCandidateIdx < BGM_CANDIDATES.length) { audioEl.src = BGM_CANDIDATES[bgmCandidateIdx]; audioEl.load(); }
                 else usingSynthBgm = true;
@@ -815,7 +1109,7 @@
                 .catch(() => { usingSynthBgm = true; setMusicPlayingUI(true); startPentatonicAmbientSynth(); showSystemToast('🎶 Đang phát giai điệu Ngũ cung Đàn Tranh'); });
         }
 
-        // GIỌNG ĐỌC THƠ TIẾNG VIỆT + ĐÀN TRANH
+        // GIỌNG ĐỌC GHI ÂM THẬT + AI FALLBACK + ĐÀN TRANH
         let reciteRunId = 0, isRecitingPoem = false, danTranhTimer = null, danTranhCtx = null;
         function startDanTranhAccompaniment() {
             stopDanTranhAccompaniment();
@@ -854,13 +1148,26 @@
             const voices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().includes('vi'));
             return voices.find(v => /hoaimy|namminh|linh|google|natural|online/i.test(v.name)) || voices[0] || null;
         }
+        function stopNarrationAudio() {
+            const narAudio = document.getElementById('narration-audio');
+            if (narAudio) {
+                narAudio.onended = null;
+                narAudio.onerror = null;
+                narAudio.pause();
+                narAudio.removeAttribute('src');
+            }
+        }
         function stopHumanVoice() {
             reciteRunId++; isRecitingPoem = false; stopDanTranhAccompaniment();
+            stopNarrationAudio();
             const ttsAudio = document.getElementById('poem-tts-audio'); if (ttsAudio) { ttsAudio.pause(); ttsAudio.removeAttribute('src'); }
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             updateVolumeUI(1);
             const btnPoem = document.getElementById('btn-modal-poem-speak'), btnBio = document.getElementById('btn-modal-speak'), status = document.getElementById('poem-recite-status');
-            if (btnPoem) btnPoem.textContent = '🎙️ Nghe đọc';
+            if (btnPoem) {
+                const hasRec = currentNearestExhibit && currentNearestExhibit.audioUrl && (!currentNearestExhibit.isSaBan || currentModalSaBanSubIdx === -1);
+                btnPoem.textContent = hasRec ? '🎙️ Thuyết minh (Ghi âm)' : '🎙️ Thuyết minh';
+            }
             if (btnBio) btnBio.textContent = '🔊 Tiểu sử';
             if (status) status.classList.add('hidden');
         }
@@ -889,9 +1196,41 @@
         async function readModalPoemWithHumanVoice() {
             if (isRecitingPoem) { stopHumanVoice(); return; }
             stopHumanVoice();
-            const runId = ++reciteRunId; isRecitingPoem = true; updateVolumeUI(0.25); startDanTranhAccompaniment();
-            const btn = document.getElementById('btn-modal-poem-speak'), status = document.getElementById('poem-recite-status'), lineEl = document.getElementById('poem-recite-line');
-            btn.textContent = '⏹ Dừng'; status.classList.remove('hidden');
+            const runId = ++reciteRunId;
+            isRecitingPoem = true;
+            updateVolumeUI(0.22);
+
+            const btn = document.getElementById('btn-modal-poem-speak');
+            const status = document.getElementById('poem-recite-status');
+            const lineEl = document.getElementById('poem-recite-line');
+            btn.textContent = '⏹ Dừng';
+            status.classList.remove('hidden');
+
+            const useRecordedAudio = currentNearestExhibit && currentNearestExhibit.audioUrl && (!currentNearestExhibit.isSaBan || currentModalSaBanSubIdx === -1);
+            if (useRecordedAudio) {
+                const narAudio = document.getElementById('narration-audio');
+                lineEl.textContent = `🎧 Đang phát bản ghi âm thuyết minh: ${currentNearestExhibit.title}`;
+                narAudio.src = currentNearestExhibit.audioUrl;
+                narAudio.onended = () => { if (runId === reciteRunId) stopHumanVoice(); };
+                narAudio.onerror = () => {
+                    if (runId === reciteRunId) {
+                        showSystemToast('⚠️ Không phát được file ghi âm, chuyển sang đọc AI...');
+                        readModalPoemAiFallback(runId, lineEl);
+                    }
+                };
+                try {
+                    await narAudio.play();
+                    return;
+                } catch (e) {
+                    if (runId !== reciteRunId) return;
+                }
+            }
+
+            await readModalPoemAiFallback(runId, lineEl);
+        }
+
+        async function readModalPoemAiFallback(runId, lineEl) {
+            startDanTranhAccompaniment();
             const chunks = [`${document.getElementById('modal-title').textContent}.`, ...splitTextToNaturalLines(document.getElementById('modal-fulltext').textContent)];
             for (let i = 0; i < chunks.length; i++) {
                 if (runId !== reciteRunId) break;
@@ -900,9 +1239,10 @@
             }
             if (runId === reciteRunId) stopHumanVoice();
         }
+
         function showSystemToast(msg) {
             const el = document.getElementById('system-toast'); document.getElementById('system-toast-text').textContent = msg;
-            el.style.opacity = '1'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+            el.style.opacity = '1'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 3000);
         }
 
         // TOÀN MÀN HÌNH
@@ -926,6 +1266,7 @@
 
         window.onload = async function () {
             updateVolumeUI(); setupAudioFallback();
+            await loadMuseumDataFromServer();
             try { await Promise.all([document.fonts.load('700 32px "Merriweather"'), document.fonts.load('600 20px "Be Vietnam Pro"'), document.fonts.ready]); } catch (e) {}
             initScene(); buildDongNaiMuseumArchitecture(); buildDongNaiExhibitsAndDecor(); buildTourGuide3D(); setupInputs(); spawnPlayerModel('male');
             setTimeout(() => {
@@ -939,10 +1280,18 @@
         // TẢI ẢNH THẬT + ẤN TRIỆN DỰ PHÒNG
         const IMAGE_LOAD_CACHE = new Map(), imageQueue = []; let activeImageLoads = 0;
         function pumpImageQueue() { while (activeImageLoads < 4 && imageQueue.length > 0) { const t = imageQueue.shift(); activeImageLoads++; t(() => { activeImageLoads--; pumpImageQueue(); }); } }
-        function buildCorsCandidateList(p, f) { const l = [];[p, f].filter(Boolean).forEach(u => l.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=760&output=jpg`, u)); return [...new Set(l)]; }
+        function buildCorsCandidateList(p, f) {
+            const l = [];
+            [p, f].filter(Boolean).forEach(u => {
+                if (u.includes('supabase.co') || u.startsWith('/')) l.push(u, `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=760&output=jpg`);
+                else l.push(`https://wsrv.nl/?url=${encodeURIComponent(u)}&w=760&output=jpg`, u);
+            });
+            return [...new Set(l)];
+        }
         function buildModalCandidateList(p, f) { const l = [];[p, f].filter(Boolean).forEach(u => l.push(u, `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=800&output=jpg`)); return [...new Set(l)]; }
         function loadCorsImageForTexture(urls, onLoaded, onFailed) {
             const key = urls[0] || '';
+            if (!key) { onFailed && onFailed(); return; }
             if (IMAGE_LOAD_CACHE.has(key)) { const c = IMAGE_LOAD_CACHE.get(key); if (c.status === 'ok') onLoaded(c.img); else if (c.status === 'fail') onFailed && onFailed(); else c.waiters.push({ onLoaded, onFailed }); return; }
             const entry = { status: 'loading', img: null, waiters: [{ onLoaded, onFailed }] }; IMAGE_LOAD_CACHE.set(key, entry);
             imageQueue.push((done) => {
@@ -969,7 +1318,7 @@
             ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
             ctx.strokeStyle = 'rgba(234, 179, 8, 0.55)'; ctx.lineWidth = 3;
             ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2 - 16, Math.min(w, h) * 0.27, 0, Math.PI * 2); ctx.stroke();
-            const initials = authorName.split(' ').slice(0, 2).map(s => s[0] || '').join('').toUpperCase() || 'ĐN';
+            const initials = (authorName || 'ĐN').split(' ').slice(0, 2).map(s => s[0] || '').join('').toUpperCase() || 'ĐN';
             ctx.fillStyle = '#fde047'; ctx.font = 'bold 46px "Merriweather", serif'; ctx.textAlign = 'center'; ctx.fillText(initials, x + w / 2, y + h / 2);
             ctx.fillStyle = '#fef3c7'; ctx.font = '600 16px "Be Vietnam Pro", sans-serif';
             ctx.fillText(`GIAI ĐOẠN ${stageNum === 0 ? 'KHỞI NGUỒN' : ['I', 'II', 'III', 'IV'][stageNum - 1] || ''}`, x + w / 2, y + h - 42);
@@ -1151,9 +1500,28 @@
             autoStartMusicOnEnter(); if (selectedEntryMode === 'guided') { guideState.collapsed = IS_TOUCH_OR_MOBILE; startGuidedTour(0); } else stopGuidedTour();
             window.focus();
         }
-        function openCharacterSwitcher() { if (isModalOpen) closeExhibitModal(); museumStarted = false; if (window.speechSynthesis) window.speechSynthesis.cancel(); document.getElementById('character-select-screen').classList.remove('hidden'); }
+        function openCharacterSwitcher() { if (isModalOpen) closeExhibitModal(); museumStarted = false; stopAllGuideVoice(); document.getElementById('character-select-screen').classList.remove('hidden'); }
 
-        // HDV 3D LOGIC
+        // HDV 3D LOGIC (HỖ TRỢ FILE GHI ÂM TỪNG CHẶNG + AI FALLBACK)
+        function stopAllGuideVoice() {
+            if (window.speechSynthesis) window.speechSynthesis.cancel();
+            stopNarrationAudio();
+            updateVolumeUI(1);
+        }
+        function playGuideStationVoice(st) {
+            stopAllGuideVoice();
+            if (!guideState.voiceEnabled || !st) return;
+            if (st.audioUrl) {
+                const narAudio = document.getElementById('narration-audio');
+                updateVolumeUI(0.25);
+                narAudio.src = st.audioUrl;
+                narAudio.onended = () => updateVolumeUI(1);
+                narAudio.onerror = () => { updateVolumeUI(1); speakVietnamese(st.speech); };
+                narAudio.play().catch(() => { updateVolumeUI(1); speakVietnamese(st.speech); });
+            } else {
+                speakVietnamese(st.speech);
+            }
+        }
         function setGuideCollapsed(c) { guideState.collapsed = c; document.getElementById('guide-compact-bar').classList.toggle('hidden', !c); document.getElementById('guide-expanded-box').classList.toggle('hidden', c); }
         function startGuidedTour(idx = 0) {
             guideState.active = true; guideState.paused = false; guideGroup.visible = true;
@@ -1165,21 +1533,25 @@
         function stopGuidedTour() {
             guideState.active = false; guideState.phase = 'idle'; if (guideGroup) guideGroup.visible = false; if (guideTargetBeacon) guideTargetBeacon.visible = false;
             document.getElementById('tour-guide-panel').classList.add('hidden'); document.getElementById('btn-guide-label').textContent = 'Gọi HDV';
-            document.getElementById('btn-toggle-guide').classList.remove('active'); if (window.speechSynthesis) window.speechSynthesis.cancel();
+            document.getElementById('btn-toggle-guide').classList.remove('active'); stopAllGuideVoice();
         }
         function toggleGuidedTourFromHud() { if (guideState.active) stopGuidedTour(); else { guideState.collapsed = IS_TOUCH_OR_MOBILE; startGuidedTour(0); } }
         function goToTourStation(idx) {
             if (idx < 0) idx = 0; if (idx >= TOUR_ITINERARY.length) idx = 0;
-            guideState.stationIndex = idx; guideState.waypointIndex = 0; guideState.paused = false; if (window.speechSynthesis) window.speechSynthesis.cancel();
+            guideState.stationIndex = idx; guideState.waypointIndex = 0; guideState.paused = false; stopAllGuideVoice();
             const st = TOUR_ITINERARY[idx], fw = st.waypoints[0];
             if (Math.hypot(fw[0] - guideState.position.x, fw[1] - guideState.position.z) < 0.25 && st.waypoints.length === 1) arriveAtTourStation();
             else { guideState.phase = 'walking'; const lw = st.waypoints[st.waypoints.length - 1]; guideTargetBeacon.position.set(lw[0], 0.03, lw[1]); guideTargetBeacon.visible = true; updateTourPanelUI(true); }
         }
-        function arriveAtTourStation() { guideState.phase = 'speaking'; guideTargetBeacon.visible = false; updateTourPanelUI(false); speakVietnamese(TOUR_ITINERARY[guideState.stationIndex].speech); }
+        function arriveAtTourStation() {
+            guideState.phase = 'speaking'; guideTargetBeacon.visible = false; updateTourPanelUI(false);
+            playGuideStationVoice(TOUR_ITINERARY[guideState.stationIndex]);
+        }
         function updateTourPanelUI(isWalking) {
             const idx = guideState.stationIndex, st = TOUR_ITINERARY[idx], statusText = guideState.paused ? 'Tạm dừng' : (isWalking ? 'Đang đi...' : 'Thuyết minh'), badgeText = `${idx + 1}/${TOUR_ITINERARY.length}`;
             document.getElementById('guide-station-badge').textContent = badgeText; document.getElementById('guide-station-title').textContent = st.title;
-            document.getElementById('guide-status-pill').textContent = statusText; document.getElementById('guide-speech-text').textContent = isWalking ? `Đang dẫn tới: "${st.title}"...` : st.speech;
+            document.getElementById('guide-status-pill').textContent = statusText;
+            document.getElementById('guide-speech-text').textContent = isWalking ? `Đang dẫn tới: "${st.title}"...` : `${st.audioUrl ? '🎧 ' : ''}${st.speech}`;
             document.getElementById('btn-guide-pause').textContent = guideState.paused ? '▶' : '⏸';
             document.getElementById('guide-compact-badge').textContent = `Trạm ${badgeText}`; document.getElementById('guide-compact-status').textContent = statusText;
             document.getElementById('guide-compact-title').textContent = st.title; document.getElementById('btn-compact-pause').textContent = guideState.paused ? '▶' : '⏸';
@@ -1188,9 +1560,16 @@
         }
         function nextTourStation() { goToTourStation(guideState.stationIndex + 1 < TOUR_ITINERARY.length ? guideState.stationIndex + 1 : 0); }
         function prevTourStation() { if (guideState.stationIndex > 0) { const t = TOUR_ITINERARY[guideState.stationIndex - 1], lw = t.waypoints[t.waypoints.length - 1]; guideState.position.set(lw[0], 0, lw[1]); guideGroup.position.copy(guideState.position); goToTourStation(guideState.stationIndex - 1); } }
-        function toggleTourPause() { guideState.paused = !guideState.paused; if (guideState.paused && window.speechSynthesis) window.speechSynthesis.cancel(); updateTourPanelUI(guideState.phase === 'walking'); }
+        function toggleTourPause() { guideState.paused = !guideState.paused; if (guideState.paused) stopAllGuideVoice(); updateTourPanelUI(guideState.phase === 'walking'); }
         function toggleAutoFollow() { guideState.autoFollow = !guideState.autoFollow; const b = document.getElementById('btn-auto-follow'); b.textContent = guideState.autoFollow ? '🚶 Theo: Bật' : '🚶 Theo: Tắt'; b.classList.toggle('active', guideState.autoFollow); }
-        function toggleVoiceNarration() { guideState.voiceEnabled = !guideState.voiceEnabled; const b = document.getElementById('btn-voice-toggle'); b.textContent = guideState.voiceEnabled ? '🔊' : '🔇'; b.classList.toggle('active', guideState.voiceEnabled); if (!guideState.voiceEnabled && window.speechSynthesis) window.speechSynthesis.cancel(); else if (guideState.voiceEnabled && guideState.phase === 'speaking') speakVietnamese(TOUR_ITINERARY[guideState.stationIndex].speech); }
+        function toggleVoiceNarration() {
+            guideState.voiceEnabled = !guideState.voiceEnabled;
+            const b = document.getElementById('btn-voice-toggle');
+            b.textContent = guideState.voiceEnabled ? '🔊' : '🔇';
+            b.classList.toggle('active', guideState.voiceEnabled);
+            if (!guideState.voiceEnabled) stopAllGuideVoice();
+            else if (guideState.phase === 'speaking') playGuideStationVoice(TOUR_ITINERARY[guideState.stationIndex]);
+        }
         function speakVietnamese(text, force = false) { if ((!guideState.voiceEnabled && !force) || !('speechSynthesis' in window)) return; window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'vi-VN'; u.rate = 0.98; const vi = pickBestVietnameseVoice(); if (vi) u.voice = vi; window.speechSynthesis.speak(u); }
         function openGuideStationExhibit() { const st = TOUR_ITINERARY[guideState.stationIndex]; if (st && st.exhibitIdx !== null && st.exhibitIdx !== undefined) { currentNearestExhibit = LITERARY_EXHIBITS[st.exhibitIdx]; openNearestExhibit(); } }
         function updateTourGuide(dt, elapsed) {
@@ -1310,7 +1689,6 @@
             ctx.font = '600 23px "Be Vietnam Pro", sans-serif'; ctx.fillStyle = '#fef3c7'; ctx.fillText(subText, 512, 188, 920);
             const t = new THREE.CanvasTexture(c); t.anisotropy = maxAnisotropy; return t;
         }
-        // BẢNG CHỮ DÁN LÊN CỘT ĐỎ (LIỄN VĂN HỌC THEO TRÌNH TỰ 4 GIAI ĐOẠN)
         function createPillarBannerTexture(stageTag, mainTitle, subLine) {
             const c = document.createElement('canvas'); c.width = 256; c.height = 896; const ctx = c.getContext('2d');
             const g = ctx.createLinearGradient(0, 0, 0, 896);
@@ -1318,20 +1696,14 @@
             ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 896);
             ctx.strokeStyle = '#d9a431'; ctx.lineWidth = 10; ctx.strokeRect(10, 10, 236, 876);
             ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)'; ctx.lineWidth = 2; ctx.strokeRect(22, 22, 212, 852);
-
             ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'center'; ctx.font = 'bold 22px "Be Vietnam Pro", sans-serif';
             ctx.fillText('✦ ' + stageTag + ' ✦', 128, 72, 200);
-
             ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)'; ctx.beginPath(); ctx.moveTo(48, 96); ctx.lineTo(208, 96); ctx.stroke();
-
             ctx.fillStyle = '#fef08a'; ctx.font = 'bold 31px "Merriweather", serif';
             const yNext = wrapCanvasText(ctx, mainTitle, 128, 165, 195, 44);
-
             ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)'; ctx.beginPath(); ctx.moveTo(68, yNext + 16); ctx.lineTo(188, yNext + 16); ctx.stroke();
-
             ctx.fillStyle = '#fef3c7'; ctx.font = 'italic 22px "Merriweather", serif';
             wrapCanvasText(ctx, subLine, 128, yNext + 64, 192, 34);
-
             const t = new THREE.CanvasTexture(c); t.anisotropy = maxAnisotropy; return t;
         }
         function createBronzeDrumTopTexture() {
@@ -1373,7 +1745,7 @@
         }
         function wrapCanvasText(ctx, text, x, y, maxW, lineH) {
             let cy = y;
-            text.split('\n').forEach(p => {
+            (text || '').split('\n').forEach(p => {
                 const words = p.split(' '); let line = '';
                 for (let n = 0; n < words.length; n++) {
                     const test = line + words[n] + ' ';
@@ -1398,13 +1770,13 @@
                 ctx.fillStyle = '#fde68a'; ctx.font = '700 17px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center'; wrapCanvasText(ctx, exhibit.author, 223, 504, 284, 22);
                 ctx.strokeStyle = 'rgba(146,64,14,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(410, 80); ctx.lineTo(410, 660); ctx.stroke();
                 ctx.textAlign = 'left'; ctx.fillStyle = '#881313'; ctx.font = '700 20px "Be Vietnam Pro", sans-serif';
-                ctx.fillText(`✦ ${exhibit.badge.toUpperCase()} • #${String(indexNumber).padStart(2, '0')}`, 442, 112);
+                ctx.fillText(`✦ ${(exhibit.badge || '').toUpperCase()} • #${String(indexNumber).padStart(2, '0')}`, 442, 112);
                 ctx.fillStyle = '#3f1604'; ctx.font = '700 33px "Merriweather", serif';
                 const ay = wrapCanvasText(ctx, exhibit.title, 442, 170, 645, 43);
                 ctx.strokeStyle = 'rgba(146,64,14,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(442, ay + 4); ctx.lineTo(1060, ay + 4); ctx.stroke();
                 ctx.fillStyle = '#29170f'; ctx.font = 'italic 23px "Merriweather", serif'; wrapCanvasText(ctx, exhibit.wallPreview, 442, ay + 46, 645, 36);
                 ctx.fillStyle = '#681f0b'; ctx.fillRect(68, 636, 1016, 64); ctx.fillStyle = '#fef3c7'; ctx.font = '600 21px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center';
-                ctx.fillText('Chạm trực tiếp hoặc nhấn [E] để đọc đầy đủ & nghe diễn cảm', 576, 676);
+                ctx.fillText(exhibit.audioUrl ? '🎧 Có ghi âm thuyết minh • Chạm hoặc nhấn [E] để xem & nghe' : 'Chạm trực tiếp hoặc nhấn [E] để đọc đầy đủ & nghe thuyết minh', 576, 676);
             }
             render(null, false);
             const tex = new THREE.CanvasTexture(c); tex.anisotropy = maxAnisotropy; tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1422,8 +1794,8 @@
                 else { ctx.fillStyle = '#fde68a'; ctx.font = '600 22px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Đang tải chân dung...', 320, 300); }
                 ctx.strokeStyle = '#d49b35'; ctx.lineWidth = 5; ctx.strokeRect(ix, iy, iw, ih);
                 ctx.fillStyle = '#3f1604'; ctx.fillRect(58, 566, 524, 152); ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2; ctx.strokeRect(64, 572, 512, 140);
-                ctx.fillStyle = '#fef08a'; ctx.font = 'bold 23px "Merriweather", serif'; ctx.textAlign = 'center'; ctx.fillText(exRef.author.toUpperCase(), 320, 614, 490);
-                ctx.fillStyle = '#fde68a'; ctx.font = '600 18px "Be Vietnam Pro", sans-serif'; ctx.fillText(exRef.badge, 320, 650, 490);
+                ctx.fillStyle = '#fef08a'; ctx.font = 'bold 23px "Merriweather", serif'; ctx.textAlign = 'center'; ctx.fillText((exRef.author || '').toUpperCase(), 320, 614, 490);
+                ctx.fillStyle = '#fde68a'; ctx.font = '600 18px "Be Vietnam Pro", sans-serif'; ctx.fillText(exRef.badge || '', 320, 650, 490);
                 ctx.fillStyle = '#fca5a5'; ctx.font = '600 17px "Be Vietnam Pro", sans-serif'; ctx.fillText('✦ Chạm hoặc nhấn [E] để xem chi tiết ✦', 320, 690, 490);
             }
             render(null, false);
@@ -1432,9 +1804,31 @@
             return tex;
         }
 
-        // =====================================================================
-        // KIẾN TRÚC BẢO TÀNG & CHỮ DÁN TRÊN 8 CỘT GỖ ĐỎ
-        // =====================================================================
+        function refreshExhibit3DTextures(exhibitId) {
+            const refs = exhibitVisualRefs.get(exhibitId);
+            const ex = LITERARY_EXHIBITS.find(e => e.id === exhibitId);
+            if (!refs || !ex) return;
+            IMAGE_LOAD_CACHE.clear();
+            refs.forEach(item => {
+                if (item.type === 'wall' && item.mesh) {
+                    const oldMap = item.mesh.material.map;
+                    item.mesh.material.map = createLiteraryPlaqueTexture(ex, item.idxNum);
+                    item.mesh.material.needsUpdate = true;
+                    if (oldMap) oldMap.dispose();
+                } else if (item.type === 'case') {
+                    const newTex = createAuthorPortraitCaseTexture(ex);
+                    [item.fp, item.bp].forEach(m => {
+                        if (!m) return;
+                        const oldMap = m.material.map;
+                        m.material.map = newTex;
+                        m.material.needsUpdate = true;
+                        if (oldMap) oldMap.dispose();
+                    });
+                }
+            });
+        }
+
+        // KIẾN TRÚC BẢO TÀNG & 8 CỘT GỖ ĐỎ
         function buildDongNaiMuseumArchitecture() {
             const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, H = MUSEUM_CONFIG.wallHeight;
             const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: createTerracottaFloorTexture(), roughness: 0.35, metalness: 0.05 }));
@@ -1464,7 +1858,6 @@
             const gatePlaque = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.2), new THREE.MeshStandardMaterial({ map: createHoanhPhiTexture('BẢO TÀNG VĂN HỌC ĐỒNG NAI', 'KHỞI NGUỒN – 1858 • 1858 – 1930 • 1930 – 1975 • SAU 1975'), roughness: 0.35 }));
             gatePlaque.position.set(0, 5.4, D / 2 - 0.45); gatePlaque.rotation.y = Math.PI; scene.add(gatePlaque);
 
-            // 8 CỘT GỖ ĐỎ CÓ CHỮ DÁN LÊN CỘT THEO ĐÚNG TRÌNH TỰ 4 GIAI ĐOẠN VĂN HỌC
             const PILLAR_BANNERS = [
                 { x: -7.0, z: 12.0, tag: 'KHỞI NGUỒN', title: 'VĂN HỌC DÂN GIAN', sub: 'Ca dao mở cõi • Gia Định tam gia' },
                 { x: 7.0,  z: 12.0, tag: 'ĐỒNG NAI',   title: 'GẠO TRẮNG NƯỚC TRONG', sub: 'Ai đi đến đó lòng không muốn về' },
@@ -1487,25 +1880,13 @@
                 [0.42, 1.25, H - 1.15].forEach(ry => { const rg = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 20), goldTrimMat); rg.position.y = ry; pg.add(rg); });
                 const cap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.24, 0.84), darkTimberMat); cap.position.y = H - 0.62; pg.add(cap);
 
-                // Dán bảng chữ lên cả mặt hướng vào sảnh giữa & mặt hướng ra hành lang
                 const bannerTex = createPillarBannerTexture(pb.tag, pb.title, pb.sub);
                 const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.38 });
                 const innerSign = px < 0 ? 1 : -1;
 
-                // Mặt hướng vào sảnh chính (để đi giữa thảm đỏ đọc rõ)
-                const bIn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.75, 0.78), bannerMat);
-                bIn.position.set(innerSign * 0.33, 3.0, 0);
-                pg.add(bIn);
-
-                // Mặt hướng ra phía hành lang bên (để đi gần tường vẫn đọc rõ)
-                const bOut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.75, 0.78), bannerMat);
-                bOut.position.set(-innerSign * 0.33, 3.0, 0);
-                pg.add(bOut);
-
-                // Mặt hướng về phía cổng vào (Z+)
-                const bFront = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.75, 0.05), bannerMat);
-                bFront.position.set(0, 3.0, 0.33);
-                pg.add(bFront);
+                const bIn = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.75, 0.78), bannerMat); bIn.position.set(innerSign * 0.33, 3.0, 0); pg.add(bIn);
+                const bOut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.75, 0.78), bannerMat); bOut.position.set(-innerSign * 0.33, 3.0, 0); pg.add(bOut);
+                const bFront = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.75, 0.05), bannerMat); bFront.position.set(0, 3.0, 0.33); pg.add(bFront);
 
                 scene.add(pg); colliders.push({ minX: px - 0.5, maxX: px + 0.5, minZ: pz - 0.5, maxZ: pz + 0.5 });
             });
@@ -1535,7 +1916,6 @@
             scene.add(chand);
         }
 
-        // LỒNG KÍNH SA BÀN VĂN HỌC CHIẾN KHU Đ (TRUNG TÂM)
         function buildCentralChienKhuDSaBanInGlassCase(glassCaseMat) {
             const MAP_W = 90, MAP_D = 76, WATER_LEVEL = 0.65, SCALE = 0.058;
             const root = new THREE.Group(), woodMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.42, metalness: 0.08 });
@@ -1637,7 +2017,6 @@
             [[0, outerD / 2 + 0.9], [0, -(outerD / 2 + 0.9)], [-(outerW / 2 + 0.9), 0], [outerW / 2 + 0.9, 0]].forEach(([px, pz]) => exhibitSpots.push({ position: new THREE.Vector3(px, 0, pz), exhibit: LITERARY_EXHIBITS[14] }));
         }
 
-        // LỒNG KÍNH BẮC: CỘI NGUỒN VĂN HIẾN TRẤN BIÊN (THAY THẾ MÔ HÌNH VĂN MIẾU CŨ)
         function buildTranBienLiteratureGlassCase(glassCaseMat) {
             const g = new THREE.Group(); g.position.set(0, 0, -12.8);
             const woodMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.45 });
@@ -1650,7 +2029,6 @@
             const trim = new THREE.Mesh(new THREE.BoxGeometry(W + 0.1, 0.07, D + 0.1), goldMat); trim.position.y = 1.04; g.add(trim);
             const velvet = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.04, D - 0.18), velvetMat); velvet.position.y = 1.09; g.add(velvet);
 
-            // Bệ đỡ nghiêng & Cuốn thư tịch cổ mở rộng ("Gia Định thành thông chí" & "Văn hiến Trấn Biên 1715")
             const bookStand = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 1.35), woodMat);
             bookStand.position.set(-0.35, 1.32, 0.05); bookStand.rotation.x = 0.28; g.add(bookStand);
 
@@ -1660,7 +2038,6 @@
             openBook.position.set(-0.35, 1.40, 0.05); openBook.rotation.x = 0.28; openBook.userData.exhibitIndex = 0;
             g.add(openBook); interactiveMeshes.push(openBook);
 
-            // Nghiên mực đá, Bút lông & Cuộn văn bia vàng bên phải trên nhung đỏ
             const inkStone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 }));
             inkStone.position.set(1.18, 1.15, 0.22); g.add(inkStone);
             const inkPool = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.1 }));
@@ -1671,7 +2048,6 @@
             const brushRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.62, 8), woodMat);
             brushRod.position.set(1.22, 1.62, -0.35); brushRod.rotation.z = 0.18; g.add(brushRod);
 
-            // Lồng kính trong suốt khung đồng vàng sang trọng
             const gH = 1.45, gW = W - 0.12, gD = D - 0.12, gY = 1.10 + gH / 2;
             const glassBox = new THREE.Mesh(new THREE.BoxGeometry(gW, gH, gD), glassCaseMat);
             glassBox.position.y = gY; glassBox.userData.exhibitIndex = 0; g.add(glassBox); interactiveMeshes.push(glassBox);
@@ -1681,7 +2057,6 @@
             });
             const topCap = new THREE.Mesh(new THREE.BoxGeometry(gW + 0.08, 0.05, gD + 0.08), goldMat); topCap.position.y = 1.10 + gH; g.add(topCap);
 
-            // Bảng đồng mặt trước
             const plaqueMat = new THREE.MeshStandardMaterial({
                 map: createBrassPlaqueTexture('LỒNG KÍNH CỘI NGUỒN VĂN HIẾN TRẤN BIÊN (1715)', 'CA DAO ĐỒNG NAI • GIA ĐỊNH THÀNH THÔNG CHÍ • VĂN BIA 300 NĂM', 'CHẠM HOẶC NHẤN [E] ĐỂ ĐỌC TƯ LIỆU KHỞI NGUỒN'),
                 roughness: 0.35
@@ -1711,6 +2086,11 @@
             return tree;
         }
 
+        function registerExhibitVisualRef(exId, refObj) {
+            if (!exhibitVisualRefs.has(exId)) exhibitVisualRefs.set(exId, []);
+            exhibitVisualRefs.get(exId).push(refObj);
+        }
+
         function buildDongNaiExhibitsAndDecor() {
             const woodFrameMat = new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.45 });
             const goldFrameMat = new THREE.MeshStandardMaterial({ color: 0xc58e2b, metalness: 0.75, roughness: 0.28 });
@@ -1719,23 +2099,20 @@
             const glassCaseMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.17, roughness: 0.05, metalness: 0.15, depthWrite: false });
             const velvetMat = new THREE.MeshStandardMaterial({ color: 0x6b1414, roughness: 0.9 });
 
-            // 1. LỒNG KÍNH SA BÀN VĂN HỌC CHIẾN KHU Đ (TRUNG TÂM)
             buildCentralChienKhuDSaBanInGlassCase(glassCaseMat);
-
-            // 2. LỒNG KÍNH BẮC: CỘI NGUỒN VĂN HIẾN TRẤN BIÊN (THAY THẾ VĂN MIẾU CŨ)
             buildTranBienLiteratureGlassCase(glassCaseMat);
 
-            // Câu đối hai bên cột dẫn vào Lồng kính Cội nguồn
             const cdL = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.4), new THREE.MeshStandardMaterial({ map: createCauDoiTexture('TRẤN BIÊN ĐỊA LINH NHÂN KIỆT') })); cdL.position.set(-7.0, 3.0, -11.35); scene.add(cdL);
             const cdR = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 2.4), new THREE.MeshStandardMaterial({ map: createCauDoiTexture('ĐỒNG NAI VĂN HIẾN THIÊN THU') })); cdR.position.set(7.0, 3.0, -11.35); scene.add(cdR);
 
-            // 3. CÁC BỨC TRANH TREO TƯỜNG THEO ĐÚNG TRÌNH TỰ 4 GIAI ĐOẠN
             function addLiteraryFrame(x, y, z, rotY, exData, idxNum, width = 3.3, height = 2.25) {
                 const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rotY;
                 const outer = new THREE.Mesh(new THREE.BoxGeometry(width + 0.30, height + 0.30, 0.14), woodFrameMat); outer.castShadow = true; g.add(outer);
                 g.add(new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, height + 0.08, 0.15), goldFrameMat));
                 const plaque = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: createLiteraryPlaqueTexture(exData, idxNum), roughness: 0.52 }));
                 plaque.position.z = 0.085; plaque.userData.exhibitIndex = LITERARY_EXHIBITS.indexOf(exData); g.add(plaque); interactiveMeshes.push(plaque);
+                registerExhibitVisualRef(exData.id, { type: 'wall', mesh: plaque, idxNum });
+
                 const lampRod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), goldFrameMat); lampRod.position.set(0, height / 2 + 0.26, 0.22); g.add(lampRod);
                 const lampBulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.14), lanternMat); lampBulb.position.set(0, height / 2 + 0.24, 0.42); g.add(lampBulb);
                 scene.add(g);
@@ -1744,29 +2121,24 @@
             }
 
             const W = MUSEUM_CONFIG.width, D = MUSEUM_CONFIG.depth, off = 0.45;
-            // Cánh Tây: Giai đoạn I & II
             addLiteraryFrame(-W / 2 + off, 2.75, 11.5, Math.PI / 2, LITERARY_EXHIBITS[1], 2);
             addLiteraryFrame(-W / 2 + off, 2.75, 4.0, Math.PI / 2, LITERARY_EXHIBITS[2], 3);
             addLiteraryFrame(-W / 2 + off, 2.75, -3.5, Math.PI / 2, LITERARY_EXHIBITS[3], 4);
             addLiteraryFrame(-W / 2 + off, 2.75, -11.5, Math.PI / 2, LITERARY_EXHIBITS[4], 5);
 
-            // Tường Bắc: Giai đoạn II & Giai đoạn III (Tứ trụ)
             addLiteraryFrame(-11.5, 2.75, -D / 2 + off, 0, LITERARY_EXHIBITS[5], 6);
             addLiteraryFrame(-4.2, 2.75, -D / 2 + off, 0, LITERARY_EXHIBITS[6], 7);
             addLiteraryFrame(4.2, 2.75, -D / 2 + off, 0, LITERARY_EXHIBITS[7], 8);
             addLiteraryFrame(11.5, 2.75, -D / 2 + off, 0, LITERARY_EXHIBITS[8], 9);
 
-            // Cánh Đông: Tứ trụ (tiếp), Chuyên đề Chiến khu Đ & Giai đoạn IV (Sau 1975)
             addLiteraryFrame(W / 2 - off, 2.75, -11.5, -Math.PI / 2, LITERARY_EXHIBITS[9], 10);
             addLiteraryFrame(W / 2 - off, 2.75, -3.5, -Math.PI / 2, LITERARY_EXHIBITS[10], 11);
             addLiteraryFrame(W / 2 - off, 2.75, 4.0, -Math.PI / 2, LITERARY_EXHIBITS[11], 12);
             addLiteraryFrame(W / 2 - off, 2.75, 11.5, -Math.PI / 2, LITERARY_EXHIBITS[12], 13);
 
-            // Tường Nam: Giai đoạn IV Đương đại & Khởi nguồn Dân gian
             addLiteraryFrame(11.5, 2.75, D / 2 - off, Math.PI, LITERARY_EXHIBITS[13], 14);
             addLiteraryFrame(-11.5, 2.75, D / 2 - off, Math.PI, LITERARY_EXHIBITS[0], 1);
 
-            // Bảng tiêu đề phân khu trên cao các vách tường
             const stageHeaders = [
                 { x: -W / 2 + 0.44, y: 5.35, z: 0, rotY: Math.PI / 2, t: 'GIAI ĐOẠN I & II (KHỞI NGUỒN – 1930)', s: 'GIA ĐỊNH TAM GIA & VĂN THƠ CHỐNG PHÁP' },
                 { x: 0, y: 5.6, z: -D / 2 + 0.44, rotY: 0, t: 'CỘI NGUỒN VĂN HIẾN & TỨ TRỤ BIÊN HÒA XƯA', s: 'HUỲNH VĂN NGHỆ • LÝ VĂN SÂM • HOÀNG VĂN BỔN • BÌNH NGUYÊN LỘC' },
@@ -1780,7 +2152,6 @@
                 m.position.set(h.x, h.y, h.z); m.rotation.y = h.rotY; scene.add(m);
             });
 
-            // 4. 6 LỒNG KÍNH CHÂN DUNG TÁC GIA KINH ĐIỂN (ĐẠI DIỆN 4 GIAI ĐOẠN)
             function addAuthorPortraitGlassCase(x, z, rotY, exRef) {
                 const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY;
                 const base = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 1.52), woodFrameMat); base.position.y = 0.08; g.add(base);
@@ -1793,6 +2164,8 @@
                 db.add(new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.12, 0.055), goldFrameMat));
                 const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.04), new THREE.MeshStandardMaterial({ map: portraitTex, roughness: 0.42 })); fp.position.z = 0.030; db.add(fp);
                 const bp = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.04), new THREE.MeshStandardMaterial({ map: portraitTex, roughness: 0.42 })); bp.position.z = -0.030; bp.rotation.y = Math.PI; db.add(bp);
+                registerExhibitVisualRef(exRef.id, { type: 'case', fp, bp });
+
                 const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.32, 10), goldFrameMat); leg.position.set(0, 1.38, 0); g.add(leg, db);
 
                 const gH = 1.44, gW = 1.28, gY = 1.28 + gH / 2;
@@ -1800,19 +2173,19 @@
                 gb.position.y = gY; gb.userData.exhibitIndex = LITERARY_EXHIBITS.indexOf(exRef); g.add(gb); interactiveMeshes.push(gb);
                 const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(gW, gH, gW)), new THREE.LineBasicMaterial({ color: 0xfbbf24 })); wire.position.y = gY; g.add(wire);
                 [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-                    const p = new THREE.Mesh(new THREE.BoxGeometry(0.035, gH, 0.035), goldFrameMat); p.position.set(sx * (gW / 2), gY, sz * (gW / 2)); g.add(p);
+                    const p = new THREE.Mesh(new THREE.BoxGeometry(0.035, gH, 0.035), goldFrameMat); p.position.set(sx * (gW / 2), gY, sz * (gD_fix(gW) / 2)); g.add(p);
                 });
+                function gD_fix(v) { return v; }
                 scene.add(g); colliders.push({ minX: x - 0.85, maxX: x + 0.85, minZ: z - 0.85, maxZ: z + 0.85 });
                 exhibitSpots.push({ position: new THREE.Vector3(x, 0, z), exhibit: exRef });
             }
-            addAuthorPortraitGlassCase(-3.8, 7.2, 0, LITERARY_EXHIBITS[1]);           // Trịnh Hoài Đức (GĐ I)
-            addAuthorPortraitGlassCase(3.8, 7.2, 0, LITERARY_EXHIBITS[4]);            // Nguyễn Đình Chiểu (GĐ II)
-            addAuthorPortraitGlassCase(-3.8, -7.2, 0, LITERARY_EXHIBITS[6]);          // Huỳnh Văn Nghệ (GĐ III - Tứ trụ)
-            addAuthorPortraitGlassCase(3.8, -7.2, 0, LITERARY_EXHIBITS[7]);           // Lý Văn Sâm (GĐ III - Tứ trụ)
-            addAuthorPortraitGlassCase(-11.2, 0.5, Math.PI / 2, LITERARY_EXHIBITS[8]); // Hoàng Văn Bổn (GĐ III - Tứ trụ)
-            addAuthorPortraitGlassCase(11.2, 0.5, -Math.PI / 2, LITERARY_EXHIBITS[9]); // Bình Nguyên Lộc (GĐ III - Tứ trụ)
+            addAuthorPortraitGlassCase(-3.8, 7.2, 0, LITERARY_EXHIBITS[1]);
+            addAuthorPortraitGlassCase(3.8, 7.2, 0, LITERARY_EXHIBITS[4]);
+            addAuthorPortraitGlassCase(-3.8, -7.2, 0, LITERARY_EXHIBITS[6]);
+            addAuthorPortraitGlassCase(3.8, -7.2, 0, LITERARY_EXHIBITS[7]);
+            addAuthorPortraitGlassCase(-11.2, 0.5, Math.PI / 2, LITERARY_EXHIBITS[8]);
+            addAuthorPortraitGlassCase(11.2, 0.5, -Math.PI / 2, LITERARY_EXHIBITS[9]);
 
-            // 5. TRỐNG ĐỒNG, BÌNH GỐM CỔ BIÊN HÒA & GHẾ GỖ
             const drumMat = new THREE.MeshStandardMaterial({ color: 0x6b3510, metalness: 0.72, roughness: 0.34 });
             const drumTopMat = new THREE.MeshStandardMaterial({ map: createBronzeDrumTopTexture(), metalness: 0.65, roughness: 0.38 });
             [[-4.2, 13.8], [4.2, 13.8]].forEach(([dx, dz], idx) => {
@@ -1827,7 +2200,6 @@
                 scene.add(dg); colliders.push({ minX: dx - 0.62, maxX: dx + 0.62, minZ: dz - 0.62, maxZ: dz + 0.62 });
             });
 
-            // Kệ sách Văn học Địa phương hai bên Lồng kính Cội nguồn
             const bookColors = [0x881313, 0x92400e, 0x115e59, 0x1e3a8a, 0x5c2b10];
             [[-7.8, -16.8], [7.8, -16.8]].forEach(([bx, bz]) => {
                 const sh = new THREE.Group(); sh.position.set(bx, 0, bz);
@@ -1844,7 +2216,6 @@
                 scene.add(sh); colliders.push({ minX: bx - 1.05, maxX: bx + 1.05, minZ: bz - 0.35, maxZ: bz + 0.35 });
             });
 
-            // Ghế gỗ dài nghỉ chân dọc hai cánh
             [[-10.5, -7.2], [10.5, -7.2], [-10.5, 7.2], [10.5, 7.2]].forEach(([bx, bz]) => {
                 const bg = new THREE.Group(); bg.position.set(bx, 0, bz);
                 const seat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 2.8), woodFrameMat); seat.position.y = 0.5; seat.castShadow = true; bg.add(seat);
@@ -1852,14 +2223,12 @@
                 scene.add(bg); colliders.push({ minX: bx - 0.48, maxX: bx + 0.48, minZ: bz - 1.45, maxZ: bz + 1.45 });
             });
 
-            // Đèn lồng cung đình treo trần
             [[-7.0, -6.2], [7.0, -6.2], [-7.0, 6.2], [7.0, 6.2], [-14.0, -14.0], [14.0, -14.0], [-14.0, 14.0], [14.0, 14.0]].forEach(([lx, lz]) => {
                 const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.65, 6), woodFrameMat); cord.position.set(lx, MUSEUM_CONFIG.wallHeight - 0.82, lz); scene.add(cord);
                 const body = new THREE.Mesh(new THREE.SphereGeometry(0.30, 12, 10), lanternMat); body.scale.set(1, 1.25, 1); body.position.set(lx, MUSEUM_CONFIG.wallHeight - 1.76, lz); scene.add(body);
                 const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35, 8), tasselMat); tassel.position.set(lx, MUSEUM_CONFIG.wallHeight - 2.34, lz); scene.add(tassel);
             });
 
-            // 4 cây cảnh xanh ở 4 góc sảnh
             [[-16.8, -16.8], [16.8, -16.8], [-16.8, 16.8], [16.8, 16.8]].forEach(([px, pz], idx) => {
                 const tree = createCleanIndoorTree(0.98);
                 tree.position.set(px, 0, pz);
@@ -1879,9 +2248,7 @@
             const t = new THREE.CanvasTexture(c); t.anisotropy = maxAnisotropy; return t;
         }
 
-        // =====================================================================
-        // DI CHUYỂN, VA CHẠM, CAMERA & CHẠM CHỌN (PC + CẢM ỨNG MOBILE)
-        // =====================================================================
+        // DI CHUYỂN, VA CHẠM, CAMERA & CHẠM CHỌN
         function updateCharacterAnimation(dt) {
             if (!playerGroup || !playerParts.leftLeg) return;
             if (!playerState.isGrounded) {
@@ -2046,16 +2413,21 @@
 
         function setupInputs() {
             window.addEventListener('keydown', (e) => {
+                const tag = e.target && e.target.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+                    if (e.code === 'Escape') { closeAdminLoginModal(); closeAdminDashboard(); }
+                    return;
+                }
                 activeCodes.add(e.code); const k = e.key ? e.key.toLowerCase() : '';
                 if (k === 'w') keys.w = true; if (k === 'a') keys.a = true; if (k === 's') keys.s = true; if (k === 'd') keys.d = true;
                 if (e.key === 'Shift') keys.shift = true; if (e.code === 'Space') keys.space = true;
                 if (museumStarted && !isModalOpen && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
                 if (e.code === 'KeyE' && museumStarted) {
-                    if (isModalOpen) closeExhibitModal(); else if (currentNearestExhibit) openNearestExhibit(); else if (guideState.active) openGuideStationExhibit();
+                    if (!isModalOpen) { if (currentNearestExhibit) openNearestExhibit(); else if (guideState.active) openGuideStationExhibit(); }
                 }
                 if (e.code === 'KeyF' && museumStarted && !isModalOpen) toggleFullscreenMode();
                 if (e.code === 'Escape') {
-                    if (isModalOpen) { closeExhibitModal(); closeMapModal(); closeTimelineModal(); closeQuizModal(); }
+                    if (isModalOpen) { closeExhibitModal(); closeMapModal(); closeTimelineModal(); closeQuizModal(); closeAdminLoginModal(); closeAdminDashboard(); }
                     else if (isZenFullscreen) toggleFullscreenMode();
                 }
             });
@@ -2138,9 +2510,6 @@
             });
         }
 
-        // =====================================================================
-        // XÁC ĐỊNH KHU VỰC & GẦN TÁC PHẨM
-        // =====================================================================
         function updateZoneAndProximity() {
             if (!museumStarted) return;
             const px = playerState.position.x, pz = playerState.position.z;
@@ -2183,9 +2552,7 @@
             }
         }
 
-        // =====================================================================
-        // MODAL CHI TIẾT, LỒNG KÍNH SA BÀN, BẢN ĐỒ, TIẾN TRÌNH & ĐỐ VUI
-        // =====================================================================
+        // MODAL CHI TIẾT, BẢN ĐỒ, TIẾN TRÌNH & ĐỐ VUI
         function markExhibitVisited(exId) {
             if (!visitedExhibits.has(exId)) {
                 visitedExhibits.add(exId);
@@ -2206,9 +2573,12 @@
         }
 
         function selectSaBanPoint(idx) {
+            currentModalSaBanSubIdx = idx;
             stopHumanVoice();
             renderSaBanChips(idx);
             const geoEl = document.getElementById('modal-geo'), ex = LITERARY_EXHIBITS[14];
+            const audioBadge = document.getElementById('modal-has-audio-badge');
+            const speakBtn = document.getElementById('btn-modal-poem-speak');
             setModalImageWithFallback(document.getElementById('modal-visual-img'), buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl), ex.author);
             if (idx === -1) {
                 document.getElementById('modal-badge').textContent = ex.badge;
@@ -2221,6 +2591,8 @@
                 document.getElementById('modal-source-type').textContent = ex.workSourceType;
                 document.getElementById('modal-fulltext').textContent = ex.fullText;
                 geoEl.classList.add('hidden');
+                audioBadge.classList.toggle('hidden', !ex.audioUrl);
+                speakBtn.textContent = ex.audioUrl ? '🎙️ Thuyết minh (Ghi âm)' : '🎙️ Thuyết minh';
             } else {
                 const loc = SA_BAN_LIT_POINTS[idx];
                 document.getElementById('modal-badge').textContent = `Sa bàn Văn học Chiến khu Đ • ${loc.category}`;
@@ -2233,20 +2605,26 @@
                 document.getElementById('modal-source-type').textContent = 'Tư liệu Giáo dục Địa phương';
                 document.getElementById('modal-fulltext').textContent = `${loc.description}\n\n— Bấm nút "📜 Tiến trình" trên thanh công cụ để xem đầy đủ Bảng danh mục Thơ ca & Văn xuôi viết về Chiến khu Đ.`;
                 geoEl.textContent = `📍 Vị trí trên sa bàn: ${loc.geo}`; geoEl.classList.remove('hidden');
+                audioBadge.classList.add('hidden');
+                speakBtn.textContent = '🎙️ Thuyết minh';
             }
         }
 
         function openNearestExhibit() {
             if (!currentNearestExhibit) return;
+            stopAllGuideVoice();
             stopHumanVoice();
             isModalOpen = true;
             const ex = currentNearestExhibit;
             markExhibitVisited(ex.id);
             const sbNav = document.getElementById('saban-points-nav'), geoEl = document.getElementById('modal-geo');
+            const audioBadge = document.getElementById('modal-has-audio-badge');
+            const speakBtn = document.getElementById('btn-modal-poem-speak');
             if (ex.isSaBan) {
                 sbNav.classList.remove('hidden');
                 selectSaBanPoint(-1);
             } else {
+                currentModalSaBanSubIdx = -1;
                 sbNav.classList.add('hidden'); geoEl.classList.add('hidden');
                 document.getElementById('modal-badge').textContent = ex.badge;
                 document.getElementById('modal-title').textContent = ex.title;
@@ -2257,6 +2635,8 @@
                 document.getElementById('modal-work-heading').textContent = ex.workHeading;
                 document.getElementById('modal-source-type').textContent = ex.workSourceType || 'Tư liệu xác thực';
                 document.getElementById('modal-fulltext').textContent = ex.fullText;
+                audioBadge.classList.toggle('hidden', !ex.audioUrl);
+                speakBtn.textContent = ex.audioUrl ? '🎙️ Thuyết minh (Ghi âm)' : '🎙️ Thuyết minh';
                 setModalImageWithFallback(document.getElementById('modal-visual-img'), buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl), ex.author);
             }
             document.getElementById('exhibit-modal').classList.remove('hidden');
@@ -2354,7 +2734,6 @@
         }
         function closeMapModal() { isModalOpen = false; document.getElementById('map-modal').classList.add('hidden'); }
 
-        // MODAL SƠ ĐỒ TIẾN TRÌNH 4 GIAI ĐOẠN & DANH MỤC
         function openTimelineModal() { isModalOpen = true; renderTimelineTab(0); document.getElementById('timeline-modal').classList.remove('hidden'); }
         function closeTimelineModal() { isModalOpen = false; document.getElementById('timeline-modal').classList.add('hidden'); }
         function renderTimelineTab(tabIdx) {
@@ -2414,7 +2793,6 @@
             }
         }
 
-        // ĐỐ VUI
         let quizIndex = 0, quizScore = 0, quizAnswered = false;
         function openQuizModal() { isModalOpen = true; quizIndex = 0; quizScore = 0; quizAnswered = false; renderQuizQuestion(); document.getElementById('quiz-modal').classList.remove('hidden'); }
         function closeQuizModal() { isModalOpen = false; document.getElementById('quiz-modal').classList.add('hidden'); }
@@ -2504,6 +2882,369 @@
                 ambientDustPoints.position.y = Math.sin(elapsed * 0.6) * 0.12;
             }
             renderer.render(scene, camera);
+        }
+
+        // =====================================================================
+        // HỆ THỐNG ĐĂNG NHẬP 12 SỐ & TRANG QUẢN TRỊ VIÊN
+        // =====================================================================
+        function getAdminToken() { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; }
+        function setAdminToken(tok) {
+            if (tok) sessionStorage.setItem(ADMIN_TOKEN_KEY, tok);
+            else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+        }
+
+        async function openAdminEntry() {
+            const tok = getAdminToken();
+            if (tok) {
+                try {
+                    const res = await fetch(`${API_BASE}/api/admin/verify`, { headers: { Authorization: `Bearer ${tok}` } });
+                    if (res.ok) { await openAdminDashboard(); return; }
+                } catch (e) {}
+                setAdminToken('');
+            }
+            openAdminLoginModal();
+        }
+
+        function openAdminLoginModal() {
+            isModalOpen = true;
+            const inp = document.getElementById('admin-pin-input');
+            inp.value = '';
+            inp.type = 'password';
+            document.getElementById('btn-toggle-pin-vis').textContent = '👁️';
+            document.getElementById('admin-pin-count').textContent = '0 / 12 chữ số';
+            document.getElementById('admin-login-error').classList.add('hidden');
+            document.getElementById('admin-login-modal').classList.remove('hidden');
+            setTimeout(() => inp.focus(), 60);
+        }
+        function closeAdminLoginModal() {
+            isModalOpen = false;
+            document.getElementById('admin-login-modal').classList.add('hidden');
+        }
+        function onAdminPinInput(el) {
+            el.value = el.value.replace(/\D/g, '').slice(0, 12);
+            document.getElementById('admin-pin-count').textContent = `${el.value.length} / 12 chữ số`;
+            document.getElementById('admin-login-error').classList.add('hidden');
+        }
+        function togglePinVisibility() {
+            const inp = document.getElementById('admin-pin-input');
+            const btn = document.getElementById('btn-toggle-pin-vis');
+            if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+            else { inp.type = 'password'; btn.textContent = '👁️'; }
+        }
+        async function submitAdminLogin() {
+            const pin = document.getElementById('admin-pin-input').value.trim();
+            const errEl = document.getElementById('admin-login-error');
+            const btn = document.getElementById('btn-admin-login-submit');
+            if (!/^\d{12}$/.test(pin)) {
+                errEl.textContent = 'Vui lòng nhập đủ 12 chữ số!';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            btn.disabled = true; btn.textContent = 'Đang kiểm tra...';
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) {
+                    errEl.textContent = data.error || 'Sai mật khẩu!';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                setAdminToken(data.token);
+                document.getElementById('admin-login-modal').classList.add('hidden');
+                if (serverDbCounts.exhibits === 0 || serverDbCounts.stations === 0) {
+                    await seedDefaultsToDB(false, false);
+                }
+                await openAdminDashboard();
+                showSystemToast('🔓 Đăng nhập Quản trị viên thành công!');
+            } catch (e) {
+                errEl.textContent = 'Không kết nối được tới máy chủ API!';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false; btn.textContent = 'Đăng nhập →';
+            }
+        }
+
+        async function openAdminDashboard() {
+            isModalOpen = true;
+            populateAdminSelectors();
+            switchAdminTab('exhibits');
+            document.getElementById('adm-db-status').textContent = `Đã đồng bộ D1 (${LITERARY_EXHIBITS.length} khung tranh/lồng kính • ${TOUR_ITINERARY.length} chặng HDV)`;
+            document.getElementById('admin-dashboard-modal').classList.remove('hidden');
+        }
+        function closeAdminDashboard() {
+            isModalOpen = false;
+            document.getElementById('admin-dashboard-modal').classList.add('hidden');
+        }
+        function adminLogout() {
+            setAdminToken('');
+            closeAdminDashboard();
+            showSystemToast('🔒 Đã đăng xuất Quản trị viên');
+        }
+        function switchAdminTab(tab) {
+            ['exhibits', 'stations', 'bgm'].forEach(t => {
+                document.getElementById(`adm-panel-${t}`).classList.toggle('hidden', t !== tab);
+                document.getElementById(`adm-tab-${t}`).className = `px-3 py-1.5 rounded-lg text-xs font-bold transition ${t === tab ? 'bg-[#7c2d12] text-amber-50 shadow' : 'bg-amber-900/10 text-amber-950 hover:bg-amber-900/20'}`;
+            });
+            if (tab === 'bgm') loadBgmIntoAdminForm();
+        }
+
+        function populateAdminSelectors() {
+            const exSel = document.getElementById('adm-ex-select');
+            const curEx = parseInt(exSel.value, 10) || 1;
+            exSel.innerHTML = LITERARY_EXHIBITS.map(e => `<option value="${e.id}">#${String(e.id).padStart(2, '0')} — ${e.title}${e.audioUrl ? ' 🎧' : ''}</option>`).join('');
+            exSel.value = curEx;
+            loadExhibitIntoAdminForm(parseInt(exSel.value, 10));
+
+            const stSel = document.getElementById('adm-st-select');
+            const curSt = parseInt(stSel.value, 10) || 1;
+            stSel.innerHTML = TOUR_ITINERARY.map((s, i) => `<option value="${i + 1}">Chặng ${i + 1}/17 — ${s.title}${s.audioUrl ? ' 🎧' : ''}</option>`).join('');
+            stSel.value = curSt;
+            loadStationIntoAdminForm(parseInt(stSel.value, 10));
+            loadBgmIntoAdminForm();
+        }
+
+        function loadExhibitIntoAdminForm(exId) {
+            const ex = LITERARY_EXHIBITS.find(e => e.id === exId) || LITERARY_EXHIBITS[0];
+            document.getElementById('adm-ex-portrait').value = ex.portraitUrl || '';
+            document.getElementById('adm-ex-img-preview').src = ex.portraitUrl || '';
+            document.getElementById('adm-ex-badge').value = ex.badge || '';
+            document.getElementById('adm-ex-caption').value = ex.caption || '';
+            document.getElementById('adm-ex-title').value = ex.title || '';
+            document.getElementById('adm-ex-author').value = ex.author || '';
+            document.getElementById('adm-ex-preview').value = ex.wallPreview || '';
+            document.getElementById('adm-ex-bio').value = ex.bio || '';
+            document.getElementById('adm-ex-workheading').value = ex.workHeading || '';
+            document.getElementById('adm-ex-sourcetype').value = ex.workSourceType || '';
+            document.getElementById('adm-ex-fulltext').value = ex.fullText || '';
+            document.getElementById('adm-ex-audio').value = ex.audioUrl || '';
+            updateAudioPreviewBox('adm-ex-audio-preview', 'adm-ex-audio-badge', ex.audioUrl);
+        }
+
+        function loadStationIntoAdminForm(sortOrder) {
+            const st = TOUR_ITINERARY[sortOrder - 1] || TOUR_ITINERARY[0];
+            document.getElementById('adm-st-title').value = st.title || '';
+            document.getElementById('adm-st-speech').value = st.speech || '';
+            document.getElementById('adm-st-audio').value = st.audioUrl || '';
+            updateAudioPreviewBox('adm-st-audio-preview', 'adm-st-audio-badge', st.audioUrl);
+        }
+
+        function loadBgmIntoAdminForm() {
+            document.getElementById('adm-bgm-name').value = CURRENT_BGM_NAME;
+            document.getElementById('adm-bgm-url').value = CURRENT_BGM_URL;
+            document.getElementById('adm-bgm-preview').src = CURRENT_BGM_URL;
+        }
+
+        function updateAudioPreviewBox(audioId, badgeId, url) {
+            const aud = document.getElementById(audioId);
+            const badge = document.getElementById(badgeId);
+            if (url) {
+                aud.src = url;
+                aud.classList.remove('hidden');
+                badge.textContent = '✓ Đã có ghi âm';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-700 text-white font-bold';
+            } else {
+                aud.pause(); aud.removeAttribute('src');
+                aud.classList.add('hidden');
+                badge.textContent = 'Đang dùng AI';
+                badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-900/10 text-amber-900 font-bold';
+            }
+        }
+
+        async function uploadAdminFile(inputId, folder, btnId) {
+            const inp = document.getElementById(inputId);
+            const file = inp && inp.files && inp.files[0];
+            if (!file) { showSystemToast('⚠️ Vui lòng chọn file trước khi tải lên!'); return null; }
+            const btn = document.getElementById(btnId);
+            const origText = btn.textContent;
+            btn.disabled = true; btn.textContent = '⏳ Đang tải lên...';
+            try {
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('folder', folder);
+                const res = await fetch(`${API_BASE}/api/admin/upload`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${getAdminToken()}` },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Tải lên thất bại');
+                inp.value = '';
+                showSystemToast('✅ Đã tải file lên Supabase thành công!');
+                return data.url;
+            } catch (e) {
+                showSystemToast(`❌ ${e.message}`);
+                return null;
+            } finally {
+                btn.disabled = false; btn.textContent = origText;
+            }
+        }
+
+        async function uploadAdminExhibitImage() {
+            const url = await uploadAdminFile('adm-ex-img-file', 'images', 'btn-adm-up-img');
+            if (url) {
+                document.getElementById('adm-ex-portrait').value = url;
+                document.getElementById('adm-ex-img-preview').src = url;
+            }
+        }
+        async function uploadAdminExhibitAudio() {
+            const url = await uploadAdminFile('adm-ex-audio-file', 'audio-exhibits', 'btn-adm-up-ex-audio');
+            if (url) {
+                document.getElementById('adm-ex-audio').value = url;
+                updateAudioPreviewBox('adm-ex-audio-preview', 'adm-ex-audio-badge', url);
+            }
+        }
+        function clearAdminExhibitAudio() {
+            document.getElementById('adm-ex-audio').value = '';
+            updateAudioPreviewBox('adm-ex-audio-preview', 'adm-ex-audio-badge', '');
+        }
+
+        async function saveAdminExhibit() {
+            const id = parseInt(document.getElementById('adm-ex-select').value, 10);
+            const ex = LITERARY_EXHIBITS.find(e => e.id === id);
+            if (!ex) return;
+            const payload = {
+                portraitUrl: document.getElementById('adm-ex-portrait').value.trim(),
+                portraitFallbackUrl: ex.portraitFallbackUrl || '',
+                badge: document.getElementById('adm-ex-badge').value.trim(),
+                caption: document.getElementById('adm-ex-caption').value.trim(),
+                title: document.getElementById('adm-ex-title').value.trim(),
+                author: document.getElementById('adm-ex-author').value.trim(),
+                wallPreview: document.getElementById('adm-ex-preview').value,
+                bio: document.getElementById('adm-ex-bio').value,
+                workHeading: document.getElementById('adm-ex-workheading').value.trim(),
+                workSourceType: document.getElementById('adm-ex-sourcetype').value.trim(),
+                fullText: document.getElementById('adm-ex-fulltext').value,
+                audioUrl: document.getElementById('adm-ex-audio').value.trim()
+            };
+            const btn = document.getElementById('btn-adm-save-ex');
+            btn.disabled = true; btn.textContent = '⏳ Đang lưu vào D1...';
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/exhibits/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAdminToken()}` },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu dữ liệu');
+                Object.assign(ex, payload);
+                refreshExhibit3DTextures(id);
+                populateAdminSelectors();
+                document.getElementById('adm-ex-select').value = id;
+                showSystemToast('✅ Đã lưu & cập nhật trực tiếp lên Bảo tàng 3D!');
+            } catch (e) {
+                showSystemToast(`❌ ${e.message}`);
+            } finally {
+                btn.disabled = false; btn.textContent = '💾 Lưu & Cập Nhật Lên Bảo Tàng 3D';
+            }
+        }
+
+        async function uploadAdminStationAudio() {
+            const url = await uploadAdminFile('adm-st-audio-file', 'audio-stations', 'btn-adm-up-st-audio');
+            if (url) {
+                document.getElementById('adm-st-audio').value = url;
+                updateAudioPreviewBox('adm-st-audio-preview', 'adm-st-audio-badge', url);
+            }
+        }
+        function clearAdminStationAudio() {
+            document.getElementById('adm-st-audio').value = '';
+            updateAudioPreviewBox('adm-st-audio-preview', 'adm-st-audio-badge', '');
+        }
+        async function saveAdminStation() {
+            const sortOrder = parseInt(document.getElementById('adm-st-select').value, 10);
+            const st = TOUR_ITINERARY[sortOrder - 1];
+            if (!st) return;
+            const payload = {
+                title: document.getElementById('adm-st-title').value.trim(),
+                speech: document.getElementById('adm-st-speech').value,
+                audioUrl: document.getElementById('adm-st-audio').value.trim()
+            };
+            const btn = document.getElementById('btn-adm-save-st');
+            btn.disabled = true; btn.textContent = '⏳ Đang lưu...';
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/stations/${sortOrder}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAdminToken()}` },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu chặng HDV');
+                Object.assign(st, payload);
+                populateAdminSelectors();
+                document.getElementById('adm-st-select').value = sortOrder;
+                if (guideState.active && guideState.stationIndex === sortOrder - 1) updateTourPanelUI(guideState.phase === 'walking');
+                showSystemToast('✅ Đã lưu thay đổi Chặng HDV!');
+            } catch (e) {
+                showSystemToast(`❌ ${e.message}`);
+            } finally {
+                btn.disabled = false; btn.textContent = '💾 Lưu Thay Đổi Chặng HDV Này';
+            }
+        }
+
+        async function uploadAdminBgmFile() {
+            const inp = document.getElementById('adm-bgm-file');
+            const fName = inp?.files?.[0]?.name?.replace(/\.[^/.]+$/, '') || 'Nhạc nền mới';
+            const url = await uploadAdminFile('adm-bgm-file', 'bgm', 'btn-adm-up-bgm');
+            if (url) {
+                document.getElementById('adm-bgm-url').value = url;
+                document.getElementById('adm-bgm-name').value = fName;
+                document.getElementById('adm-bgm-preview').src = url;
+            }
+        }
+        async function saveAdminBgm() {
+            const bgmUrl = document.getElementById('adm-bgm-url').value.trim();
+            const bgmName = document.getElementById('adm-bgm-name').value.trim() || 'Nhạc nền Bảo tàng';
+            if (!bgmUrl) { showSystemToast('⚠️ Link nhạc nền không được trống!'); return; }
+            const btn = document.getElementById('btn-adm-save-bgm');
+            btn.disabled = true; btn.textContent = '⏳ Đang lưu...';
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/settings`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAdminToken()}` },
+                    body: JSON.stringify({ bgm_url: bgmUrl, bgm_name: bgmName })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi lưu nhạc nền');
+                CURRENT_BGM_URL = bgmUrl; CURRENT_BGM_NAME = bgmName;
+                applyBgmSource(bgmUrl);
+                document.getElementById('adm-bgm-preview').src = bgmUrl;
+                showSystemToast('🎵 Đã cập nhật nhạc nền mới cho web!');
+            } catch (e) {
+                showSystemToast(`❌ ${e.message}`);
+            } finally {
+                btn.disabled = false; btn.textContent = '💾 Lưu & Áp Dụng Nhạc Nền Mới';
+            }
+        }
+        function resetDefaultBgm() {
+            document.getElementById('adm-bgm-url').value = 'Hello%20Vietnam.mp3';
+            document.getElementById('adm-bgm-name').value = 'Hello Vietnam (Mặc định)';
+            document.getElementById('adm-bgm-preview').src = 'Hello%20Vietnam.mp3';
+            saveAdminBgm();
+        }
+
+        async function seedDefaultsToDB(force = false, showFeedback = true) {
+            try {
+                const res = await fetch(`${API_BASE}/api/admin/seed`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getAdminToken()}` },
+                    body: JSON.stringify({ exhibits: DEFAULT_EXHIBITS, tourStations: DEFAULT_TOUR_ITINERARY, force })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.ok) throw new Error(data.error || 'Lỗi nạp D1');
+                serverDbCounts.exhibits = DEFAULT_EXHIBITS.length;
+                serverDbCounts.stations = DEFAULT_TOUR_ITINERARY.length;
+                if (force) {
+                    await loadMuseumDataFromServer();
+                    LITERARY_EXHIBITS.forEach(e => refreshExhibit3DTextures(e.id));
+                    populateAdminSelectors();
+                }
+                if (showFeedback) showSystemToast('✅ Đã đồng bộ dữ liệu gốc lên D1 thành công!');
+            } catch (e) {
+                if (showFeedback) showSystemToast(`❌ ${e.message}`);
+            }
         }
     </script>
 </body>
