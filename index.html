@@ -1,24 +1,3 @@
-Dưới đây là file **`index.html`** hoàn chỉnh đã được nâng cấp toàn diện theo đúng toàn bộ yêu cầu của bạn:
-
-### Những điểm đã nâng cấp trong `index.html`:
-1. **Không gian Bảo tàng mở rộng (`50m × 48m × 9.4m`) & 2 Bức Đại Họa lớn nhất bảo tàng (`#16` và `#17`, khổ `6.8m × 4.1m`):**
-   - Toàn bộ 15 hiện vật gốc giữ nguyên mạch nội dung & vị trí hợp lý theo không gian mới, bổ sung thêm **2 Đại Họa Cánh Tây Bắc & Đông Bắc** có khung gỗ chạm trổ viền đồng vàng, đèn rọi bảo tàng, trụ đồng dây nhung đỏ bảo vệ.
-   - Chất liệu sàn gạch nung cổ + đá viền bóng nhẹ, trần gỗ ô cờ có đèn hắt ấm, lọ gốm Biên Hòa, cây cảnh bonsai tự nhiên sắc nét, ánh sáng `ACESFilmic` chân thật.
-2. **Sa bàn Chiến khu Đ & Lồng kính Văn Miếu Trấn Biên cao cấp:**
-   - **Sa bàn Chiến khu Đ:** Nâng cấp địa hình đồi núi Mã Đà – sông Đồng Nai – sông Bé – Suối Linh – hồ Trị An, cầu gỗ, các lán trại căn cứ mái lá có ánh lửa trại ấm, tháp canh, tượng đài Chiến khu Đ thu nhỏ, rừng cây nhiều tầng tán và viền đèn LED bên trong lồng kính.
-   - **Lồng kính Văn Miếu Trấn Biên (1715):** Quyển sách cổ mở lớn có **ảnh thật Văn Miếu Trấn Biên** in trực tiếp trên trang trái (tự đồng bộ khi QTV đổi ảnh!), thư pháp trang phải, thêm **Bia Tiến sĩ đặt trên lưng Rùa đá xanh Bửu Long**, đỉnh trầm đồng, nghiên mực & bút lông.
-3. **Modal tác phẩm chỉ còn 1 nút `🎙️ Thuyết minh` & bỏ hoàn toàn nhạc đàn tranh khi đọc:**
-   - Bấm `🎙️ Thuyết minh` sẽ phát file ghi âm (nếu có) hoặc đọc trọn vẹn từ đầu đến cuối tất cả thông tin liên quan đến tác giả & tác phẩm (không kèm đàn tranh).
-4. **Sửa triệt để lỗi Upload của Quản trị viên & Bổ sung quyền toàn năng:**
-   - Bấm **Tải ảnh mới / Tải ghi âm / Tải nhạc nền** là **tự động lưu thẳng vào D1** và **cập nhật ngay lập tức lên khung tranh 3D / lồng kính / quyển sách Văn Miếu** (đồng thời hỗ trợ cả dán link trực tiếp).
-   - Sửa được toàn bộ 17 mục (15 mục gốc + 2 đại họa), đổi tên Hướng dẫn viên (`guide_name`) cập nhật thẳng lên bảng tên 3D trên đầu HDV, chỉnh chặng đi (`waypoints`, `face`, gắn tác phẩm, có nút lấy tọa độ đứng hiện tại trong 3D), quản lý góp ý.
-5. **Nút Thu gọn / Mở thanh công cụ + Chức năng Đánh giá & Góp ý:**
-   - Nút **`🧰 Công cụ`** bấm vào sẽ mở hoặc thu gọn toàn bộ thanh công cụ lại chỉ còn **1 nút duy nhất**.
-   - Nút **`⭐ Đánh giá`** cho khách chọn sao, tag cảm nhận, viết góp ý lưu vào D1 và xem danh sách đánh giá.
-
-Bạn hãy copy toàn bộ code dưới đây thay vào file `index.html` (trong thư mục `public/` hoặc assets của Worker):
-
-```html
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -333,7 +312,7 @@ Bạn hãy copy toàn bộ code dưới đây thay vào file `index.html` (trong
         </div>
     </div>
 
-    <div id="system-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 max-w-[90vw]">
+    <div id="system-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[120] pointer-events-none opacity-0 transition-opacity duration-300 max-w-[90vw]">
         <div class="heritage-panel rounded-full px-4 py-2 text-xs font-semibold text-amber-200 border-amber-400/60 shadow-xl text-center" id="system-toast-text"></div>
     </div>
 
@@ -570,7 +549,11 @@ Bạn hãy copy toàn bộ code dưới đây thay vào file `index.html` (trong
                 <button type="button" onclick="switchAdminTab('feedbacks')" id="adm-tab-feedbacks" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-900/10 text-amber-950">⭐ Góp Ý Khách</button>
             </div>
 
-            <div class="p-4 sm:p-5 overflow-y-auto literary-scroll space-y-4 text-xs sm:text-sm" style="padding-bottom: calc(20px + var(--safe-bottom));">
+            <div class="p-4 sm:p-5 overflow-y-auto literary-scroll space-y-4 text-xs sm:text-sm" style="padding-bottom: calc(20px + var(--safe-bottom));"><div id="adm-status-banner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold border flex items-center justify-between gap-2">
+                    <span id="adm-status-text"></span>
+                    <button type="button" onclick="this.parentElement.classList.add('hidden')" class="px-1.5 py-0.5 rounded bg-black/10 text-[10px]">✕</button>
+                </div>
+      
                 <!-- TAB 1: QUẢN LÝ TRANH, ĐẠI HỌA & LỒNG KÍNH -->
                 <div id="adm-panel-exhibits" class="space-y-4">
                     <div class="bg-amber-900/5 border border-amber-900/20 rounded-xl p-3 space-y-2">
@@ -3607,12 +3590,35 @@ Bạn hãy copy toàn bộ code dưới đây thay vào file `index.html` (trong
             }
         }
 
+        function setAdminBanner(msg, type = 'info') {
+            const box = document.getElementById('adm-status-banner');
+            const txt = document.getElementById('adm-status-text');
+            if (!box || !txt) return;
+            box.classList.remove('hidden', 'bg-red-100', 'text-red-900', 'border-red-400', 'bg-emerald-100', 'text-emerald-900', 'border-emerald-400', 'bg-amber-100', 'text-amber-950', 'border-amber-400');
+            if (type === 'error') box.classList.add('bg-red-100', 'text-red-900', 'border-red-400');
+            else if (type === 'ok') box.classList.add('bg-emerald-100', 'text-emerald-900', 'border-emerald-400');
+            else box.classList.add('bg-amber-100', 'text-amber-950', 'border-amber-400');
+            txt.textContent = msg;
+        }
+
         async function openAdminDashboard() {
             isModalOpen = true;
             populateAdminSelectors();
             switchAdminTab('exhibits');
             document.getElementById('adm-db-status').textContent = `Đã đồng bộ D1 (${LITERARY_EXHIBITS.length} hiện vật/đại họa • ${TOUR_ITINERARY.length} chặng HDV)`;
             document.getElementById('admin-dashboard-modal').classList.remove('hidden');
+            try {
+                const hRes = await fetch(`${API_BASE}/api/health`, { cache: 'no-store' });
+                const h = await hRes.json();
+                if (h.supabaseReady && h.dbReady) {
+                    setAdminBanner(`✅ Hệ thống sẵn sàng: D1 OK • Supabase Bucket "${h.bucket}" kết nối tốt!`, 'ok');
+                } else {
+                    const errs = [h.dbError, h.supabaseError].filter(Boolean).join(' | ');
+                    setAdminBanner(`⚠️ Kiểm tra kết nối: ${errs || 'Chưa sẵn sàng'}`, 'error');
+                }
+            } catch (e) {
+                setAdminBanner(`⚠️ Không kiểm tra được /api/health (${e.message})`, 'error');
+            }
         }
         function closeAdminDashboard() {
             isModalOpen = false;
