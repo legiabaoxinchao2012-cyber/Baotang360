@@ -45,16 +45,12 @@ function getSupabaseConfig(env) {
 }
 
 function buildSupabaseHeaders(secretKey, extra = {}) {
-  const headers = {
+  return {
     'apikey': secretKey,
+    'Authorization': `Bearer ${secretKey}`,
     ...extra,
   };
-  if (secretKey && secretKey.startsWith('eyJ')) {
-    headers['Authorization'] = `Bearer ${secretKey}`;
-  }
-  return headers;
 }
-
 function toBase64Url(bytes) {
   let bin = '';
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
