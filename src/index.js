@@ -324,7 +324,6 @@ export default {
           }
         }
 
-        // Stream từng chunk ra thay vì nạp hết file vào RAM
         const stream = new ReadableStream({
           async start(controller) {
             try {
@@ -829,7 +828,7 @@ export default {
         return jsonRes({ ok: true, remaining: rows.length });
       }
 
-      // 8. Cập nhật Cài đặt (Nhạc nền + Tên HDV)
+      // 8. Cập nhật Cài đặt (Nhạc nền + Tên HDV + Nội dung Bảng Biển & Lồng kính 3D)
       if (request.method === 'PUT' && path === '/api/admin/settings') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
         await ensureCoreTables(env.DB);
@@ -843,6 +842,9 @@ export default {
         }
         if (b.guide_name !== undefined) {
           stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('guide_name', ?, CURRENT_TIMESTAMP)`).bind(String(b.guide_name).trim().slice(0, 40) || 'HDV Mai Anh'));
+        }
+        if (b.boards_json !== undefined) {
+          stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('boards_json', ?, CURRENT_TIMESTAMP)`).bind(String(b.boards_json)));
         }
         if (stmts.length > 0) await env.DB.batch(stmts);
         return jsonRes({ ok: true });
@@ -873,7 +875,7 @@ export default {
         const contentType = inferContentType(ext, file.type);
         const fileBuf = await file.arrayBuffer();
 
-        // Thử upload lên Supabase nếu đã cấu hình URL + Secret Key (cả sb_secret_... và eyJ...)
+        // Thử upload lên Supabase nếu đã cấu hình URL + Secret Key
         const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
         let supabaseFailReason = '';
         if (baseUrl && secretKey) {
