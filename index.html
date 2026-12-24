@@ -719,9 +719,11 @@
                     </div>
                 </div>
             </div>
+            <div id="tl-error-line" class="hidden text-[9.5px] leading-snug text-amber-200 bg-red-950/60 border border-red-400/35 rounded-lg px-2 py-1 break-words"></div>
             <p id="tl-tip-text" class="text-[10px] leading-snug text-amber-100/85 bg-white/5 border border-amber-400/15 rounded-lg px-2 py-1">Đi tại chỗ / qua trái-phải • Lại gần tác phẩm &amp; <strong>vỗ tay</strong> để mở.</p>
             <div class="flex items-center gap-1 flex-wrap">
                 <button type="button" onclick="toggleTouchlessPause()" id="tl-pause-btn" class="tl-ctrl-btn flex-1">⏸ Tạm dừng</button>
+                <button type="button" onclick="retryTouchlessAI()" id="tl-retry-btn" class="tl-ctrl-btn hidden" title="Thử kết nối lại Cloudflare AI">↻ AI</button>
                 <button type="button" onclick="toggleTouchlessMicClap()" id="tl-mic-btn" class="tl-ctrl-btn" title="Nhận diện tiếng vỗ tay nhanh bằng micro">🎤 Vỗ tay</button>
                 <button type="button" onclick="toggleTouchlessGuide()" id="tl-help-btn" class="tl-ctrl-btn" title="Xem bảng cử chỉ">?</button>
             </div>
@@ -1176,6 +1178,8 @@
             lastMotionHint: null,
             lastModel: '',
             consecutiveErrors: 0,
+            retryAt: 0,
+            lastError: '',
             bannerTimer: null
         };
 
@@ -3557,7 +3561,7 @@
             none: 'Đang quan sát...'
         };
         const tlOffCanvas = document.createElement('canvas');
-        tlOffCanvas.width = 224; tlOffCanvas.height = 168;
+        tlOffCanvas.width = 256; tlOffCanvas.height = 192;
         const tlOffCtx = tlOffCanvas.getContext('2d', { willReadFrequently: true });
         const tlDiffCanvas = document.createElement('canvas');
         tlDiffCanvas.width = 64; tlDiffCanvas.height = 48;
@@ -3871,38 +3875,90 @@
             return tlOffCanvas.toDataURL('image/jpeg', 0.62);
         }
 
+        function setTouchlessErrorUI(msg = '', showRetry = false) {
+            touchlessState.lastError = msg || '';
+            const el = document.getElementById('tl-error-line');
+            const rb = document.getElementById('tl-retry-btn');
+            if (el) {
+                if (msg) { el.textContent = msg; el.classList.remove('hidden'); }
+                else { el.textContent = ''; el.classList.add('hidden'); }
+            }
+            if (rb) rb.classList.toggle('hidden', !showRetry);
+        }
+        function scheduleNextTouchlessTick(delayMs) {
+            if (touchlessState.captureTimer) { clearTimeout(touchlessState.captureTimer); touchlessState.captureTimer = null; }
+            if (!touchlessState.active) return;
+            touchlessState.captureTimer = setTimeout(runTouchlessCycle, Math.max(250, delayMs));
+        }
+        function retryTouchlessAI() {
+            if (!touchlessState.active) return;
+            touchlessState.aiAvailable = true;
+            touchlessState.usingLocalFallback = false;
+            touchlessState.consecutiveErrors = 0;
+            touchlessState.retryAt = 0;
+            setTouchlessErrorUI('', false);
+            document.getElementById('tl-engine-label').textContent = 'Đang kết nối lại Cloudflare AI...';
+            setTouchlessDot('busy');
+            scheduleNextTouchlessTick(150);
+        }
+
         async function runTouchlessCycle() {
-            if (!touchlessState.active || touchlessState.paused || touchlessState.inFlight || document.hidden) return;
+            if (!touchlessState.active) return;
+            if (touchlessState.paused || touchlessState.inFlight || document.hidden) {
+                scheduleNextTouchlessTick(650);
+                return;
+            }
             const video = document.getElementById('touchless-video');
-            if (!video || video.readyState < 2) return;
+            if (!video || video.readyState < 2) {
+                scheduleNextTouchlessTick(400);
+                return;
+            }
 
             const motionHint = computeLocalMotionHint(video);
             touchlessState.lastMotionHint = motionHint;
 
             // Khi đang mở modal khác (Bản đồ, Đố vui, QT...) không tự điều khiển
             const viewing = isExhibitModalOpen();
-            if (isModalOpen && !viewing) return;
+            if (isModalOpen && !viewing) {
+                scheduleNextTouchlessTick(600);
+                return;
+            }
 
-            // Nếu chưa gắn Cloudflare AI hoặc đang fallback nội bộ -> xử lý cục bộ mượt mà
+            // Tự động thử kết nối lại Cloudflare AI sau thời gian chờ (tránh kẹt mãi ở chế độ nội bộ)
+            const nowMs = Date.now();
+            if (touchlessState.usingLocalFallback && touchlessState.aiAvailable && touchlessState.retryAt > 0 && nowMs >= touchlessState.retryAt) {
+                touchlessState.usingLocalFallback = false;
+                touchlessState.consecutiveErrors = 0;
+                touchlessState.retryAt = 0;
+                document.getElementById('tl-engine-label').textContent = 'Đang thử kết nối lại Cloudflare AI...';
+            }
+
+            // Nếu chưa gắn Cloudflare AI hoặc đang tạm chờ fallback -> xử lý nội bộ mượt mà
             if (!touchlessState.aiAvailable || touchlessState.usingLocalFallback) {
                 setTouchlessDot('local');
                 applyLocalMotionFallback(motionHint);
+                scheduleNextTouchlessTick(380);
                 return;
             }
 
             const frameUri = captureMirroredFrameDataUri(video);
             touchlessState.frameBuffer.push(frameUri);
             if (touchlessState.frameBuffer.length > 2) touchlessState.frameBuffer.shift();
+            // Tiết kiệm Neuron: gửi 1 khung hình khi đứng yên, 2 khung hình khi đang chuyển động rõ
+            const payloadImages = motionHint.level >= 0.055 && touchlessState.frameBuffer.length >= 2
+                ? touchlessState.frameBuffer
+                : [frameUri];
 
             touchlessState.inFlight = true;
             setTouchlessDot('busy');
             const t0 = performance.now();
+            let nextDelay = touchlessState.intervalMs;
             try {
                 const res = await fetch(`${API_BASE}/api/ai/gesture`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        images: touchlessState.frameBuffer,
+                        images: payloadImages,
                         mode: viewing ? 'viewing' : 'explore',
                         hasNearbyExhibit: !!currentNearestExhibit,
                         motionHint: {
@@ -3920,17 +3976,38 @@
 
                 if (!res.ok || !data.ok) {
                     touchlessState.consecutiveErrors += 1;
-                    if (res.status === 503 || res.status === 403 || touchlessState.consecutiveErrors >= 3) {
+                    const firstDetail = Array.isArray(data.details) && data.details[0] ? ` • ${String(data.details[0]).slice(0, 80)}` : '';
+                    const reason = `HTTP ${res.status}: ${data.error || data.code || 'Lỗi AI'}${firstDetail}`;
+                    console.warn('[Touchless AI Error]', res.status, data);
+                    if (res.status === 429) {
+                        const waitSec = Math.max(4, Math.min(60, Number(data.retryAfterSec) || 8));
                         touchlessState.usingLocalFallback = true;
-                        document.getElementById('tl-engine-label').textContent = 'Chế độ nội bộ (AI tạm gián đoạn)';
+                        touchlessState.retryAt = Date.now() + waitSec * 1000;
+                        document.getElementById('tl-engine-label').textContent = `Tạm chờ ${waitSec}s (giới hạn tốc độ)`;
+                        setTouchlessErrorUI(reason, true);
                         setTouchlessDot('local');
-                        if (res.status === 503) showSystemToast('ℹ️ Worker chưa gắn binding AI — tạm dùng nhận diện nội bộ + micro vỗ tay');
+                    } else if (res.status === 503 || res.status === 403 || res.status === 404) {
+                        touchlessState.aiAvailable = false;
+                        touchlessState.usingLocalFallback = true;
+                        document.getElementById('tl-engine-label').textContent = res.status === 404 ? 'Worker chưa cập nhật API AI' : 'Chế độ nội bộ (chưa sẵn sàng AI)';
+                        setTouchlessErrorUI(reason, true);
+                        setTouchlessDot('local');
+                    } else if (touchlessState.consecutiveErrors >= 2) {
+                        touchlessState.usingLocalFallback = true;
+                        touchlessState.retryAt = Date.now() + 12000;
+                        document.getElementById('tl-engine-label').textContent = 'Nội bộ (tự thử lại AI sau 12s)';
+                        setTouchlessErrorUI(reason, true);
+                        setTouchlessDot('local');
+                    } else {
+                        setTouchlessErrorUI(reason, true);
                     }
                     applyLocalMotionFallback(motionHint);
                     return;
                 }
 
                 touchlessState.consecutiveErrors = 0;
+                touchlessState.retryAt = 0;
+                setTouchlessErrorUI('', false);
                 touchlessState.lastModel = data.model || 'Cloudflare AI';
                 document.getElementById('tl-engine-label').textContent = `Cloudflare AI • ${touchlessState.lastModel.split('/').pop()}`;
                 setTouchlessDot('ok');
@@ -3955,16 +4032,21 @@
                         updateTouchlessGestureUI('none', conf, 'Không thấy cử chỉ rõ', 'ai');
                     }
                 }
-            } catch {
+            } catch (err) {
                 touchlessState.consecutiveErrors += 1;
-                if (touchlessState.consecutiveErrors >= 3) {
+                const reason = `Mất kết nối API: ${err?.message || 'CORS / mạng'}`;
+                console.warn('[Touchless Network Error]', err);
+                setTouchlessErrorUI(reason, true);
+                if (touchlessState.consecutiveErrors >= 2) {
                     touchlessState.usingLocalFallback = true;
-                    document.getElementById('tl-engine-label').textContent = 'Chế độ nội bộ (Mất kết nối AI)';
+                    touchlessState.retryAt = Date.now() + 10000;
+                    document.getElementById('tl-engine-label').textContent = 'Nội bộ (tự thử lại sau 10s)';
                     setTouchlessDot('local');
                 }
                 applyLocalMotionFallback(motionHint);
             } finally {
                 touchlessState.inFlight = false;
+                scheduleNextTouchlessTick(nextDelay);
             }
         }
 
@@ -4005,30 +4087,30 @@
                     const stRes = await fetch(`${API_BASE}/api/ai/status`, { cache: 'no-store' });
                     const st = await stRes.json();
                     touchlessState.aiAvailable = !!(st && st.ok && st.ready);
-                    if (st?.limits?.recommendedIntervalMs) {
-                        touchlessState.intervalMs = Math.max(600, Math.min(2500, Number(st.limits.recommendedIntervalMs) || 950));
-                    }
+                    touchlessState.intervalMs = Math.max(950, Math.min(3000, Number(st?.limits?.recommendedIntervalMs) || 1350));
                     if (touchlessState.aiAvailable) {
+                        setTouchlessErrorUI('', false);
                         document.getElementById('tl-engine-label').textContent = `Cloudflare AI • ${(st.primaryModel || '').split('/').pop()}`;
                         setTouchlessDot('ok');
                     } else {
                         touchlessState.usingLocalFallback = true;
                         document.getElementById('tl-engine-label').textContent = 'Nhận diện nội bộ (chưa gắn binding AI)';
+                        setTouchlessErrorUI(st?.setupHint || (!stRes.ok ? `HTTP ${stRes.status}: Worker chưa có /api/ai/status` : 'AI chưa sẵn sàng'), true);
                         setTouchlessDot('local');
                     }
-                } catch {
+                } catch (e) {
                     touchlessState.aiAvailable = false;
                     touchlessState.usingLocalFallback = true;
                     document.getElementById('tl-engine-label').textContent = 'Nhận diện nội bộ + Vỗ tay micro';
+                    setTouchlessErrorUI(`Không gọi được /api/ai/status (${e?.message || 'mạng/CORS'})`, true);
                     setTouchlessDot('local');
                 }
 
                 // 3. Khởi động bộ phát hiện tiếng vỗ tay nhanh (tùy chọn)
                 if (touchlessState.micEnabled) startMicClapDetector();
 
-                // 4. Bắt đầu vòng lặp nhận diện cử chỉ
-                if (touchlessState.captureTimer) clearInterval(touchlessState.captureTimer);
-                touchlessState.captureTimer = setInterval(runTouchlessCycle, touchlessState.intervalMs);
+                // 4. Bắt đầu vòng lặp nhận diện cử chỉ (chạy nối tiếp, không chồng request)
+                scheduleNextTouchlessTick(350);
                 updateTouchlessContextUI();
                 showTouchlessBanner('🖐️', 'Đã bật Tham quan không chạm! Vỗ tay 👏 để mở/đóng tác phẩm.', 2600);
             } catch (err) {
@@ -4050,7 +4132,9 @@
             touchlessState.inFlight = false;
             touchlessState.starting = false;
             clearTouchlessMotion();
-            if (touchlessState.captureTimer) { clearInterval(touchlessState.captureTimer); touchlessState.captureTimer = null; }
+            if (touchlessState.captureTimer) { clearTimeout(touchlessState.captureTimer); touchlessState.captureTimer = null; }
+            touchlessState.retryAt = 0;
+            setTouchlessErrorUI('', false);
             stopMicClapDetector();
             if (touchlessState.stream) {
                 touchlessState.stream.getTracks().forEach(t => t.stop());
