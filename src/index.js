@@ -18,7 +18,7 @@ const DEFAULT_AI_FALLBACK_MODELS = [
 const MAX_AI_BODY_BYTES = 2 * 1024 * 1024; // Tối đa 2MB/request JSON ảnh base64
 const MAX_AI_IMAGE_BYTES = 900 * 1024; // Tối đa ~900KB/khung hình
 const MAX_AI_IMAGES = 4; // Tối đa 4 khung hình liên tiếp (cũ -> mới)
-const DEFAULT_AI_RATE_LIMIT_PER_MIN = 60;
+const DEFAULT_AI_RATE_LIMIT_PER_MIN = 90;
 const AI_CALL_TIMEOUT_MS = 12000;
 
 const ALLOWED_GESTURE_MODELS = new Set([
@@ -662,12 +662,13 @@ async function runGestureModel(env, modelId, { images, mode, hasNearbyExhibit, m
         question,
         reasoning: false,
         temperature: 0,
-        max_tokens: 60,
+        max_tokens: 120,
       }),
       AI_CALL_TIMEOUT_MS,
       modelId
     );
     const answerText = res?.answer || res?.caption || res?.response || '';
+    if (!String(answerText).trim()) throw new Error('Moondream trả về phản hồi rỗng');
     return parseVisionTextResponse(answerText, allowedKeys);
   }
 
@@ -1080,7 +1081,7 @@ export default {
       if (request.method === 'GET' && path === '/api/ai/status') {
         const modelChain = getGestureModelChain(env);
         let touchlessEnabled = true;
-        let recommendedIntervalMs = 900;
+        let recommendedIntervalMs = 1350;
         if (env.DB) {
           try {
             await ensureCoreTables(env.DB);
@@ -1091,13 +1092,37 @@ export default {
               if (r.key === 'touchless_enabled' && String(r.value) === '0') touchlessEnabled = false;
               if (r.key === 'touchless_interval_ms') {
                 const ms = parseInt(r.value, 10);
-                if (Number.isFinite(ms) && ms >= 400 && ms <= 5000) recommendedIntervalMs = ms;
+                if (Number.isFinite(ms) && ms >= 750 && ms <= 5000) recommendedIntervalMs = ms;
               }
             }
           } catch {}
         }
 
         const aiBound = hasWorkersAI(env);
+        let probeResults = undefined;
+        if (url.searchParams.get('probe') === '1' && aiBound) {
+          const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+          const rl = checkAiRateLimit(`probe:${ip}`, 10);
+          if (rl.allowed) {
+            const samplePng =
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+            probeResults = [];
+            for (const m of modelChain) {
+              const t0 = Date.now();
+              try {
+                const res = await runGestureModel(env, m, {
+                  images: [samplePng],
+                  mode: 'explore',
+                  hasNearbyExhibit: false,
+                  motionHint: { level: 0, dx: 0, dy: 0, audioClap: false },
+                });
+                probeResults.push({ model: m, ok: true, latencyMs: Date.now() - t0, gesture: res.gesture });
+              } catch (e) {
+                probeResults.push({ model: m, ok: false, latencyMs: Date.now() - t0, error: e?.message || String(e) });
+              }
+            }
+          }
+        }
         return jsonRes({
           ok: true,
           hasAI: aiBound,
@@ -1105,6 +1130,7 @@ export default {
           ready: aiBound && touchlessEnabled,
           primaryModel: modelChain[0],
           fallbackModels: modelChain.slice(1),
+          probe: probeResults,
           setupHint: aiBound
             ? undefined
             : 'Chưa gắn Workers AI binding tên "AI" trong Cloudflare Worker → Settings → Bindings → Add → Workers AI.',
