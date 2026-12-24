@@ -8,7 +8,124 @@ const CORS_HEADERS = {
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024; // Giới hạn 30MB qua Supabase
 const MAX_D1_UPLOAD_BYTES = 15 * 1024 * 1024; // Giới hạn 15MB/file khi lưu D1
 const D1_CHUNK_BYTES = 450 * 1024; // 450KB mỗi mảnh
+
+// Cấu hình AI Nhận diện Cử chỉ cho chế độ "Tham quan không chạm"
+const DEFAULT_AI_GESTURE_MODEL = '@cf/cloudflare/clef-flash';
+const DEFAULT_AI_FALLBACK_MODELS = [
+  '@cf/moondream/moondream3.1-9B-A2B',
+  '@cf/google/gemma-4-26b-a4b-it',
+];
+const MAX_AI_BODY_BYTES = 2 * 1024 * 1024; // Tối đa 2MB/request JSON ảnh base64
+const MAX_AI_IMAGE_BYTES = 900 * 1024; // Tối đa ~900KB/khung hình
+const MAX_AI_IMAGES = 4; // Tối đa 4 khung hình liên tiếp (cũ -> mới)
+const DEFAULT_AI_RATE_LIMIT_PER_MIN = 60;
+const AI_CALL_TIMEOUT_MS = 12000;
+
+const ALLOWED_GESTURE_MODELS = new Set([
+  '@cf/cloudflare/clef-flash',
+  '@cf/cloudflare/clef-2',
+  '@cf/cloudflare/clef',
+  '@cf/moondream/moondream3.1-9B-A2B',
+  '@cf/google/gemma-4-26b-a4b-it',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+]);
+
+const GESTURE_META = {
+  stop: {
+    code: 'stop',
+    label: 'Dừng tại chỗ',
+    exploreAction: 'stop',
+    viewingAction: 'stop',
+    move: { forward: 0, turn: 0 },
+    scrollBy: 0,
+    cooldownMs: 200,
+    description: 'Giơ lòng bàn tay mở trước camera / đứng yên',
+  },
+  walk: {
+    code: 'walk',
+    label: 'Đi tới',
+    exploreAction: 'walk_forward',
+    viewingAction: 'none',
+    move: { forward: 1, turn: 0 },
+    scrollBy: 0,
+    cooldownMs: 120,
+    description: 'Bước đi tại chỗ / vẫy tay hướng tới trước',
+  },
+  back: {
+    code: 'back',
+    label: 'Lùi lại',
+    exploreAction: 'walk_back',
+    viewingAction: 'none',
+    move: { forward: -1, turn: 0 },
+    scrollBy: 0,
+    cooldownMs: 150,
+    description: 'Nghiêng người lùi lại / kéo tay về phía sau',
+  },
+  left: {
+    code: 'left',
+    label: 'Qua trái',
+    exploreAction: 'move_left',
+    viewingAction: 'none',
+    move: { forward: 0, turn: -1 },
+    scrollBy: 0,
+    cooldownMs: 120,
+    description: 'Chỉ tay hoặc nghiêng người sang trái (theo góc nhìn gương)',
+  },
+  right: {
+    code: 'right',
+    label: 'Qua phải',
+    exploreAction: 'move_right',
+    viewingAction: 'none',
+    move: { forward: 0, turn: 1 },
+    scrollBy: 0,
+    cooldownMs: 120,
+    description: 'Chỉ tay hoặc nghiêng người sang phải (theo góc nhìn gương)',
+  },
+  clap: {
+    code: 'clap',
+    label: 'Vỗ tay',
+    exploreAction: 'open_exhibit',
+    viewingAction: 'close_exhibit',
+    move: { forward: 0, turn: 0 },
+    scrollBy: 0,
+    cooldownMs: 1400,
+    description: 'Vỗ hai tay lại gần nhau: mở tác phẩm khi đứng gần / thoát tác phẩm khi đang xem',
+  },
+  scroll_up: {
+    code: 'scroll_up',
+    label: 'Lướt lên đọc tiếp',
+    exploreAction: 'none',
+    viewingAction: 'scroll_up',
+    move: { forward: 0, turn: 0 },
+    scrollBy: 360,
+    cooldownMs: 450,
+    description: 'Vuốt/đưa bàn tay lên trên để cuộn đọc tiếp phần dưới tác phẩm',
+  },
+  scroll_down: {
+    code: 'scroll_down',
+    label: 'Lướt xuống xem lại',
+    exploreAction: 'none',
+    viewingAction: 'scroll_down',
+    move: { forward: 0, turn: 0 },
+    scrollBy: -360,
+    cooldownMs: 450,
+    description: 'Vuốt/đưa bàn tay xuống dưới để cuộn về phần trên tác phẩm',
+  },
+  none: {
+    code: 'none',
+    label: 'Chưa nhận diện cử chỉ',
+    exploreAction: 'none',
+    viewingAction: 'none',
+    move: { forward: 0, turn: 0 },
+    scrollBy: 0,
+    cooldownMs: 0,
+    description: 'Không có cử chỉ điều khiển rõ ràng trong khung hình',
+  },
+};
+
 const loginAttempts = new Map();
+const aiRateLimits = new Map();
 let tablesEnsured = false;
 
 const MIME_MAP = {
@@ -35,6 +152,33 @@ function jsonRes(data, status = 200) {
   });
 }
 
+function safeDecodeURIComponent(str) {
+  try {
+    return decodeURIComponent(str);
+  } catch {
+    return null;
+  }
+}
+
+function timingSafeEqualStr(a, b) {
+  const sa = String(a || '');
+  const sb = String(b || '');
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function pruneMapIfLarge(map, maxSize, isExpired) {
+  if (map.size < maxSize) return;
+  const now = Date.now();
+  for (const [k, v] of map.entries()) {
+    if (isExpired(v, now)) map.delete(k);
+  }
+}
+
 function inferContentType(ext, rawType) {
   if (rawType && rawType !== 'application/octet-stream') return rawType;
   return MIME_MAP[ext] || 'application/octet-stream';
@@ -51,7 +195,7 @@ function getSupabaseConfig(env) {
 // Hỗ trợ cả key mới (sb_secret_...: chỉ gửi apikey) và key JWT cũ (eyJ...: gửi apikey + Authorization)
 function buildSupabaseHeaders(secretKey, extra = {}) {
   const headers = {
-    'apikey': secretKey,
+    apikey: secretKey,
     ...extra,
   };
   if (secretKey && secretKey.startsWith('eyJ')) {
@@ -111,7 +255,12 @@ async function verifyToken(token, secret) {
   const key = await crypto.subtle.importKey(
     'raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']
   );
-  const valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB64));
+  let valid = false;
+  try {
+    valid = await crypto.subtle.verify('HMAC', key, fromBase64Url(sigB64), enc.encode(payloadB64));
+  } catch {
+    return null;
+  }
   if (!valid) return null;
   try {
     const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
@@ -130,6 +279,525 @@ async function requireAdmin(request, env) {
   if (!secret) return null;
   return await verifyToken(token, secret);
 }
+
+// ======================= CLOUDFLARE WORKERS AI HELPERS =======================
+
+function hasWorkersAI(env) {
+  return !!(env && env.AI && typeof env.AI.run === 'function');
+}
+
+function getGestureModelChain(env, requestedModel = '') {
+  const envPrimary = String(env?.AI_GESTURE_MODEL || '').trim();
+  const envFallback = String(env?.AI_GESTURE_FALLBACK_MODEL || '').trim();
+  const reqModel = String(requestedModel || '').trim();
+
+  const ordered = [];
+  const pushUnique = (m) => {
+    if (m && ALLOWED_GESTURE_MODELS.has(m) && !ordered.includes(m)) ordered.push(m);
+  };
+
+  pushUnique(reqModel);
+  pushUnique(envPrimary);
+  pushUnique(DEFAULT_AI_GESTURE_MODEL);
+  pushUnique(envFallback);
+  for (const fb of DEFAULT_AI_FALLBACK_MODELS) pushUnique(fb);
+  return ordered;
+}
+
+function getAiRateLimit(env) {
+  const parsed = parseInt(env?.AI_RATE_LIMIT_PER_MIN || '', 10);
+  if (Number.isFinite(parsed) && parsed >= 10 && parsed <= 180) return parsed;
+  return DEFAULT_AI_RATE_LIMIT_PER_MIN;
+}
+
+function checkAiRateLimit(ip, limitPerMin) {
+  pruneMapIfLarge(aiRateLimits, 500, (rec, now) => now - rec.windowStart > 2 * 60 * 1000);
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  let rec = aiRateLimits.get(ip);
+  if (!rec || now - rec.windowStart >= windowMs) {
+    rec = { windowStart: now, count: 0 };
+  }
+  rec.count += 1;
+  aiRateLimits.set(ip, rec);
+  if (rec.count > limitPerMin) {
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - rec.windowStart)) / 1000));
+    return { allowed: false, retryAfterSec, remaining: 0 };
+  }
+  return { allowed: true, retryAfterSec: 0, remaining: Math.max(0, limitPerMin - rec.count) };
+}
+
+function isValidImageDataUri(uri) {
+  if (typeof uri !== 'string') return false;
+  const trimmed = uri.trim();
+  const match = trimmed.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return false;
+  const b64Len = match[2].replace(/\s+/g, '').length;
+  const approxBytes = Math.floor((b64Len * 3) / 4);
+  return approxBytes > 100 && approxBytes <= MAX_AI_IMAGE_BYTES;
+}
+
+function normalizeImageDataUri(uri) {
+  const trimmed = String(uri || '').trim();
+  const idx = trimmed.indexOf(';base64,');
+  if (idx === -1) return '';
+  let mime = trimmed.slice(5, idx).toLowerCase();
+  if (mime === 'image/jpg') mime = 'image/jpeg';
+  const b64 = trimmed.slice(idx + 8).replace(/\s+/g, '');
+  return `data:${mime};base64,${b64}`;
+}
+
+function normalizeMode(rawMode) {
+  const m = String(rawMode || 'explore').trim().toLowerCase();
+  if (m === 'viewing' || m === 'modal' || m === 'detail' || m === 'exhibit') return 'viewing';
+  if (m === 'auto') return 'auto';
+  return 'explore';
+}
+
+function normalizeGestureCode(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+
+  if (!s) return 'none';
+  if (GESTURE_META[s]) return s;
+
+  // Map các biến thể từ mô hình Vision LLM / tiếng Việt
+  if (/(clap|applause|hands_together|vo_tay|vỗ_tay|two_hands_meet)/.test(s)) return 'clap';
+  if (/(scroll_up|swipe_up|hand_up|move_up|luot_len|lướt_lên|up)/.test(s)) return 'scroll_up';
+  if (/(scroll_down|swipe_down|hand_down|move_down|luot_xuong|lướt_xuống|down)/.test(s)) return 'scroll_down';
+  if (/(walk_forward|walking|walk_in_place|forward|go_forward|step|run|march|di_tai_cho|di_toi|đi_tới|đi_tại_chỗ|tien)/.test(s)) return 'walk';
+  if (/(walk_back|backward|reverse|back_up|lui_lai|lùi_lại|back)/.test(s)) return 'back';
+  if (/(move_left|turn_left|go_left|point_left|swipe_left|trai|trái|left)/.test(s)) return 'left';
+  if (/(move_right|turn_right|go_right|point_right|swipe_right|phai|phải|right)/.test(s)) return 'right';
+  if (/(stop|halt|pause|freeze|open_palm|palm|dung_lai|dung_tai_cho|dừng|idle|stand)/.test(s)) return 'stop';
+  return 'none';
+}
+
+function sanitizeMotionHint(hint) {
+  if (!hint || typeof hint !== 'object') return null;
+  const clamp = (v, min, max) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(min, Math.min(max, n));
+  };
+  return {
+    level: Number(clamp(hint.level, 0, 1).toFixed(3)),
+    dx: Number(clamp(hint.dx, -1, 1).toFixed(3)),
+    dy: Number(clamp(hint.dy, -1, 1).toFixed(3)),
+    audioClap: !!hint.audioClap,
+  };
+}
+
+function buildGestureCriteria(mode) {
+  if (mode === 'viewing') {
+    return {
+      clap: 'Hands brought together in front of chest/body to clap, closing the artwork view',
+      scroll_up: 'One hand raised or moving upward (swipe up / point up) to scroll up and read further down',
+      scroll_down: 'One hand lowered or moving downward (swipe down / point down) to scroll back up',
+      stop: 'Person still, neutral, or holding an open palm calmly while reading',
+      none: 'No person visible or image is too blurry/unclear to determine any gesture',
+    };
+  }
+  if (mode === 'auto') {
+    return {
+      stop: 'Standing still, idle, or showing an open palm facing the camera to stop',
+      walk: 'Walking in place, bobbing shoulders/head up and down, stepping, or waving/beckoning forward',
+      back: 'Stepping or leaning clearly backward, or pulling hand back toward torso',
+      left: 'Pointing left, raising left arm/hand to the left side, or leaning left in the frame',
+      right: 'Pointing right, raising right arm/hand to the right side, or leaning right in the frame',
+      clap: 'Both palms clapping or pressed closely together in front of chest/face',
+      scroll_up: 'Hand moving clearly upward / swiping up to scroll content up',
+      scroll_down: 'Hand moving clearly downward / swiping down to scroll content down',
+      none: 'No person visible or unclear frame',
+    };
+  }
+  return {
+    stop: 'Standing still, neutral posture, or open palm held flat toward camera to pause/stop',
+    walk: 'Walking in place (alternating knees/shoulders bobbing), stepping, or gesturing forward with hand/thumb',
+    back: 'Stepping or leaning backward away from camera, or palm pushing backward/away',
+    left: 'Pointing to the left side of the image, extending hand left, or leaning/stepping to the left side',
+    right: 'Pointing to the right side of the image, extending hand right, or leaning/stepping to the right side',
+    clap: 'Both hands clapping together or palms meeting directly in front of body/chest',
+    none: 'No person visible or unclear frame',
+  };
+}
+
+function buildGestureActionPayload({
+  gesture,
+  confidence,
+  personVisible,
+  probabilities,
+  mode,
+  hasNearbyExhibit,
+  motionHint,
+  modelUsed,
+  latencyMs,
+  rawHint = '',
+}) {
+  const code = normalizeGestureCode(gesture);
+  const meta = GESTURE_META[code] || GESTURE_META.none;
+  const action = mode === 'viewing' ? meta.viewingAction : meta.exploreAction;
+  const conf = Number.isFinite(confidence) ? Math.max(0, Math.min(1, Number(confidence))) : 0.65;
+
+  const isClap = code === 'clap';
+  let instruction = meta.label;
+  if (isClap && mode === 'explore') {
+    instruction = hasNearbyExhibit
+      ? 'Đã nhận diện vỗ tay — Tự động mở tác phẩm gần nhất'
+      : 'Đã nhận diện vỗ tay — Hãy đi lại gần tác phẩm hơn để mở';
+  } else if (isClap && mode === 'viewing') {
+    instruction = 'Đã nhận diện vỗ tay — Đóng tác phẩm để xem tác phẩm khác';
+  } else if (code === 'scroll_up' && mode === 'viewing') {
+    instruction = 'Đã nhận diện lướt lên — Cuộn đọc tiếp nội dung bên dưới';
+  } else if (code === 'scroll_down' && mode === 'viewing') {
+    instruction = 'Đã nhận diện lướt xuống — Cuộn lại nội dung phía trên';
+  }
+
+  return {
+    ok: true,
+    gesture: code,
+    label: meta.label,
+    instruction,
+    action,
+    mode,
+    confidence: Number(conf.toFixed(3)),
+    personVisible: personVisible !== undefined ? !!personVisible : code !== 'none',
+    move: mode === 'explore' ? meta.move : { forward: 0, turn: 0 },
+    scrollBy: mode === 'viewing' ? meta.scrollBy : 0,
+    shouldOpenExhibit: mode === 'explore' && isClap && !!hasNearbyExhibit && conf >= 0.45,
+    shouldCloseExhibit: mode === 'viewing' && isClap && conf >= 0.45,
+    cooldownMs: meta.cooldownMs,
+    probabilities: probabilities || undefined,
+    motionHint: motionHint || undefined,
+    audioClapDetected: !!(motionHint && motionHint.audioClap),
+    model: modelUsed,
+    latencyMs,
+    rawHint: rawHint || undefined,
+  };
+}
+
+function withTimeout(promise, timeoutMs, label) {
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timeout (${timeoutMs}ms) khi gọi ${label}`)), timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+function parseClefResponse(res, allowedKeys) {
+  const answers = res?.answers || res?.result?.answers || {};
+  const personAns = answers.person_visible;
+  let personVisible = true;
+  if (personAns !== undefined && personAns !== null) {
+    if (typeof personAns === 'number') personVisible = personAns >= 0.35;
+    else if (typeof personAns === 'object') {
+      const p = personAns.probability ?? personAns.yes ?? personAns.score ?? personAns.value;
+      if (typeof p === 'number') personVisible = p >= 0.35;
+      else if (typeof p === 'boolean') personVisible = p;
+    } else if (typeof personAns === 'boolean') {
+      personVisible = personAns;
+    }
+  }
+
+  const gAns = answers.gesture;
+  const probs = {};
+  let bestKey = 'none';
+  let bestProb = 0;
+
+  if (gAns && typeof gAns === 'object') {
+    const rawProbs = gAns.probabilities || gAns.scores || gAns.distribution || gAns.options;
+    if (rawProbs && typeof rawProbs === 'object' && !Array.isArray(rawProbs)) {
+      for (const k of allowedKeys) {
+        if (typeof rawProbs[k] === 'number') {
+          probs[k] = Number(rawProbs[k].toFixed(4));
+          if (rawProbs[k] > bestProb) {
+            bestProb = rawProbs[k];
+            bestKey = k;
+          }
+        }
+      }
+    }
+    const chosen = gAns.choice || gAns.value || gAns.answer || gAns.label || gAns.selected;
+    if (typeof chosen === 'string' && chosen.trim()) {
+      const norm = normalizeGestureCode(chosen);
+      if (allowedKeys.includes(norm)) {
+        bestKey = norm;
+        if (typeof probs[norm] === 'number') bestProb = probs[norm];
+        else if (typeof gAns.probability === 'number') bestProb = gAns.probability;
+        else if (typeof gAns.confidence === 'number') bestProb = gAns.confidence;
+      }
+    }
+  } else if (typeof gAns === 'string') {
+    bestKey = normalizeGestureCode(gAns);
+    bestProb = 0.65;
+  }
+
+  if (!personVisible) {
+    return { gesture: 'none', confidence: 0.9, personVisible: false, probabilities: probs };
+  }
+  return {
+    gesture: bestKey,
+    confidence: bestProb > 0 ? bestProb : 0.6,
+    personVisible,
+    probabilities: Object.keys(probs).length ? probs : undefined,
+  };
+}
+
+function parseVisionTextResponse(rawText, allowedKeys) {
+  let cleaned = String(rawText || '').trim();
+  // Loại bỏ thẻ suy luận <think>...</think> nếu có
+  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+  // 1. Thử parse JSON trực tiếp hoặc khối {...}
+  const jsonMatch = cleaned.match(/\{[\s\S]*?\}/);
+  if (jsonMatch) {
+    try {
+      const obj = JSON.parse(jsonMatch[0]);
+      const g = normalizeGestureCode(obj.gesture || obj.action || obj.label);
+      const conf = Number(obj.confidence);
+      const personVisible = obj.personVisible !== undefined ? !!obj.personVisible : g !== 'none';
+      if (allowedKeys.includes(g) || g === 'none') {
+        return {
+          gesture: personVisible ? g : 'none',
+          confidence: Number.isFinite(conf) ? Math.max(0, Math.min(1, conf)) : 0.72,
+          personVisible,
+          rawHint: cleaned.slice(0, 120),
+        };
+      }
+    } catch {}
+  }
+
+  // 2. Fallback: dò từ khóa cử chỉ trong văn bản ngắn
+  const tokens = cleaned.toLowerCase().replace(/[^a-z0-9_\s]/g, ' ').trim();
+  const candidates = [
+    ['scroll_up', /\b(scroll_up|swipe_up|scroll up|swipe up|hand up|point up)\b/],
+    ['scroll_down', /\b(scroll_down|swipe_down|scroll down|swipe down|hand down|point down)\b/],
+    ['clap', /\b(clap|clapping|applause|palms together|hands together)\b/],
+    ['walk', /\b(walk|walking|walk_forward|forward|stepping|march)\b/],
+    ['back', /\b(back|backward|walk_back|step back)\b/],
+    ['left', /\b(left|move_left|point left|turn left)\b/],
+    ['right', /\b(right|move_right|point right|turn right)\b/],
+    ['stop', /\b(stop|halt|palm|open palm|still|idle|standing)\b/],
+    ['none', /\b(none|no person|empty|unclear|blurry)\b/],
+  ];
+  for (const [code, rx] of candidates) {
+    if (allowedKeys.includes(code) && rx.test(tokens)) {
+      return {
+        gesture: code,
+        confidence: code === 'none' ? 0.5 : 0.68,
+        personVisible: code !== 'none',
+        rawHint: cleaned.slice(0, 120),
+      };
+    }
+  }
+
+  return { gesture: 'none', confidence: 0.3, personVisible: false, rawHint: cleaned.slice(0, 120) };
+}
+
+async function runGestureModel(env, modelId, { images, mode, hasNearbyExhibit, motionHint }) {
+  const criteria = buildGestureCriteria(mode);
+  const allowedKeys = Object.keys(criteria);
+
+  const hintParts = [
+    `Mode: ${mode === 'viewing' ? 'artwork detail modal is OPEN (user reads long text, can swipe up/down or clap to exit)' : 'exploring 3D museum hall (user walks, turns left/right, stops, or claps to open nearby exhibit)'}.`,
+    `Frames attached (ordered oldest to newest): ${images.length}.`,
+    `User near an artwork: ${hasNearbyExhibit ? 'yes' : 'no'}.`,
+    'Treat the webcam image like a mirror (user pointing toward the left edge of the image means "left").',
+  ];
+  if (motionHint) {
+    hintParts.push(
+      `Client motion hint: level=${motionHint.level}, dx=${motionHint.dx} (negative=left, positive=right), dy=${motionHint.dy} (negative=up, positive=down), audioClap=${motionHint.audioClap}.`
+    );
+  }
+  const contextState = hintParts.join(' ');
+
+  // Nhóm 1: Cloudflare Clef Decision Models (ưu tiên vì nhanh, rẻ nhất, trả xác suất chuẩn)
+  if (modelId === '@cf/cloudflare/clef-flash' || modelId === '@cf/cloudflare/clef' || modelId === '@cf/cloudflare/clef-2') {
+    const selector = modelId === '@cf/cloudflare/clef-flash'
+      ? 'clef-flash'
+      : modelId === '@cf/cloudflare/clef-2'
+        ? 'clef-2'
+        : 'clef';
+
+    const payload = {
+      model: selector,
+      images: images.slice(0, MAX_AI_IMAGES),
+      state: contextState,
+      questions: {
+        person_visible: {
+          type: 'noul',
+          instructions: 'Is at least one person clearly visible in the camera frame(s)?',
+        },
+        gesture: {
+          type: 'choice',
+          instructions:
+            mode === 'viewing'
+              ? 'Which museum reading gesture is the person performing across the camera frame(s)? Focus on clap (both hands together to exit) or vertical hand swipe (scroll_up/scroll_down).'
+              : 'Which museum navigation gesture is the person performing across the camera frame(s)? Compare motion from oldest to newest frame if multiple frames are attached.',
+          criteria,
+        },
+      },
+    };
+    const res = await withTimeout(env.AI.run(modelId, payload), AI_CALL_TIMEOUT_MS, modelId);
+    return parseClefResponse(res, allowedKeys);
+  }
+
+  // Nhóm 2: Moondream 3.1 (rất nhanh ~160-700ms cho 1 khung hình)
+  if (modelId === '@cf/moondream/moondream3.1-9B-A2B') {
+    const latestImage = images[images.length - 1];
+    const question =
+      `${contextState} Classify the person's gesture into EXACTLY ONE JSON object: ` +
+      `{"gesture":"${allowedKeys.join('|')}","confidence":0.0,"personVisible":true}. ` +
+      `Choices: ${Object.entries(criteria).map(([k, v]) => `${k} (${v})`).join('; ')}. ` +
+      `Respond with JSON only, no extra text.`;
+
+    const res = await withTimeout(
+      env.AI.run(modelId, {
+        task: 'query',
+        image: latestImage,
+        question,
+        reasoning: false,
+        temperature: 0,
+        max_tokens: 60,
+      }),
+      AI_CALL_TIMEOUT_MS,
+      modelId
+    );
+    const answerText = res?.answer || res?.caption || res?.response || '';
+    return parseVisionTextResponse(answerText, allowedKeys);
+  }
+
+  // Nhóm 3: Các mô hình multimodal chat (Gemma 4, Mistral Small 3.1, Llama 4 Scout)
+  const systemPrompt =
+    'You are a real-time webcam gesture classifier for a virtual 3D museum. ' +
+    'Return ONLY a single compact JSON object with keys: gesture, confidence (0 to 1), personVisible (boolean). ' +
+    `Allowed gesture values: ${allowedKeys.join(', ')}.`;
+
+  const userContent = [
+    {
+      type: 'text',
+      text: `${contextState} Definitions: ${Object.entries(criteria).map(([k, v]) => `${k}: ${v}`).join(' | ')}. Return JSON only.`,
+    },
+    ...images.slice(0, MAX_AI_IMAGES).map((imgUrl) => ({
+      type: 'image_url',
+      image_url: { url: imgUrl },
+    })),
+  ];
+
+  const res = await withTimeout(
+    env.AI.run(modelId, {
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent },
+      ],
+      max_tokens: 80,
+      temperature: 0,
+    }),
+    AI_CALL_TIMEOUT_MS,
+    modelId
+  );
+
+  const text =
+    res?.response ||
+    res?.choices?.[0]?.message?.content ||
+    res?.result?.response ||
+    '';
+  return parseVisionTextResponse(text, allowedKeys);
+}
+
+async function parseGestureRequestBody(request) {
+  const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+  const contentLength = parseInt(request.headers.get('Content-Length') || '0', 10);
+  if (contentLength > MAX_AI_BODY_BYTES) {
+    return { error: 'Dữ liệu ảnh gửi lên quá lớn (tối đa 2MB). Hãy giảm kích thước khung hình camera.', status: 413 };
+  }
+
+  if (contentType.includes('multipart/form-data')) {
+    const form = await request.formData();
+    const files = [];
+    for (const key of ['images', 'image']) {
+      for (const entry of form.getAll(key)) {
+        if (entry && typeof entry !== 'string') files.push(entry);
+      }
+    }
+    if (files.length === 0) {
+      return { error: 'Không tìm thấy ảnh camera (field image / images).', status: 400 };
+    }
+    const images = [];
+    for (const f of files.slice(-MAX_AI_IMAGES)) {
+      if (f.size > MAX_AI_IMAGE_BYTES) {
+        return { error: 'Một khung hình ảnh vượt quá giới hạn ~900KB.', status: 413 };
+      }
+      const extMatch = (f.name || '').match(/\.([a-zA-Z0-9]+)$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+      const mime = inferContentType(ext, f.type);
+      if (!/^image\/(jpeg|jpg|png|webp)$/i.test(mime)) {
+        return { error: 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP từ camera.', status: 400 };
+      }
+      const buf = new Uint8Array(await f.arrayBuffer());
+      const normMime = mime.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mime.toLowerCase();
+      images.push(`data:${normMime};base64,${bytesToBase64(buf)}`);
+    }
+    let motionHint = null;
+    const rawHint = form.get('motionHint');
+    if (rawHint && typeof rawHint === 'string') {
+      try { motionHint = sanitizeMotionHint(JSON.parse(rawHint)); } catch {}
+    }
+    return {
+      images,
+      mode: normalizeMode(form.get('mode')),
+      hasNearbyExhibit: String(form.get('hasNearbyExhibit') || '').toLowerCase() === 'true' || form.get('hasNearbyExhibit') === '1',
+      motionHint,
+      requestedModel: String(form.get('model') || '').trim(),
+    };
+  }
+
+  const rawText = await request.text();
+  if (rawText.length > MAX_AI_BODY_BYTES) {
+    return { error: 'Dữ liệu ảnh gửi lên quá lớn (tối đa 2MB).', status: 413 };
+  }
+  let body = {};
+  try {
+    body = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    return { error: 'JSON gửi lên không hợp lệ.', status: 400 };
+  }
+
+  const rawImages = [];
+  if (Array.isArray(body.images)) {
+    for (const item of body.images) {
+      if (typeof item === 'string' && item.trim()) rawImages.push(item);
+    }
+  } else if (typeof body.image === 'string' && body.image.trim()) {
+    rawImages.push(body.image);
+  }
+
+  if (rawImages.length === 0) {
+    return { error: 'Thiếu dữ liệu ảnh camera (image hoặc images dạng base64 data URI).', status: 400 };
+  }
+
+  const images = [];
+  for (const uri of rawImages.slice(-MAX_AI_IMAGES)) {
+    if (!isValidImageDataUri(uri)) {
+      return { error: 'Ảnh phải là base64 data URI (JPEG/PNG/WebP) và nhỏ hơn ~900KB/khung hình.', status: 400 };
+    }
+    images.push(normalizeImageDataUri(uri));
+  }
+
+  return {
+    images,
+    mode: normalizeMode(body.mode),
+    hasNearbyExhibit: !!body.hasNearbyExhibit,
+    motionHint: sanitizeMotionHint(body.motionHint),
+    requestedModel: String(body.model || '').trim(),
+  };
+}
+
+// ======================= DATABASE D1 HELPERS =======================
 
 async function ensureCoreTables(db, force = false) {
   if (!db || (tablesEnsured && !force)) return;
@@ -246,7 +914,9 @@ export default {
       if (isGetOrHead && path.startsWith('/api/media/d1/')) {
         if (!env.DB) return new Response('Chưa gắn Database D1.', { status: 500, headers: CORS_HEADERS });
         await ensureCoreTables(env.DB);
-        const fileId = decodeURIComponent(path.slice('/api/media/d1/'.length)).split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '');
+        const decoded = safeDecodeURIComponent(path.slice('/api/media/d1/'.length));
+        if (decoded === null) return new Response('Mã file không hợp lệ.', { status: 400, headers: CORS_HEADERS });
+        const fileId = decoded.split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '');
         if (!fileId) return new Response('Mã file không hợp lệ.', { status: 400, headers: CORS_HEADERS });
 
         const meta = await env.DB.prepare(
@@ -306,7 +976,7 @@ export default {
               const sliceTo = Math.min(chunkBytes.length, end - chunkStartGlobal + 1);
               if (sliceTo > sliceFrom) {
                 out.set(chunkBytes.subarray(sliceFrom, sliceTo), writeOffset);
-                writeOffset += (sliceTo - sliceFrom);
+                writeOffset += sliceTo - sliceFrom;
               }
             }
 
@@ -339,7 +1009,7 @@ export default {
             } catch (e) {
               controller.error(e);
             }
-          }
+          },
         });
 
         return new Response(stream, {
@@ -361,12 +1031,16 @@ export default {
           return jsonRes({ ok: false, error: 'Chưa cấu hình SUPABASE_URL hoặc SUPABASE_SECRET_KEY trên Worker.' }, 500);
         }
         const rawSubPath = path.slice('/api/media/'.length);
-        const objectPath = decodeURIComponent(rawSubPath).replace(/^\/+/, '');
+        const decodedSubPath = safeDecodeURIComponent(rawSubPath);
+        if (decodedSubPath === null) {
+          return jsonRes({ ok: false, error: 'Đường dẫn media không hợp lệ.' }, 400);
+        }
+        const objectPath = decodedSubPath.replace(/^\/+/, '');
         if (!objectPath || objectPath.includes('..')) {
           return jsonRes({ ok: false, error: 'Đường dẫn media không hợp lệ.' }, 400);
         }
 
-        const encodedPath = objectPath.split('/').map(seg => encodeURIComponent(seg)).join('/');
+        const encodedPath = objectPath.split('/').map((seg) => encodeURIComponent(seg)).join('/');
         const reqHeaders = buildSupabaseHeaders(secretKey);
         const rangeHeader = request.headers.get('Range');
         if (rangeHeader) reqHeaders['Range'] = rangeHeader;
@@ -402,7 +1076,142 @@ export default {
         return new Response(request.method === 'HEAD' ? null : sbRes.body, { status: sbRes.status, headers: respHeaders });
       }
 
-      // 1. Kiểm tra sức khỏe hệ thống
+      // 0C. Trạng thái AI Tham quan không chạm (Công khai — chỉ đọc trạng thái, không tốn neuron)
+      if (request.method === 'GET' && path === '/api/ai/status') {
+        const modelChain = getGestureModelChain(env);
+        let touchlessEnabled = true;
+        let recommendedIntervalMs = 900;
+        if (env.DB) {
+          try {
+            await ensureCoreTables(env.DB);
+            const rows = await env.DB.prepare(
+              `SELECT key, value FROM settings WHERE key IN ('touchless_enabled', 'touchless_interval_ms')`
+            ).all();
+            for (const r of rows.results || []) {
+              if (r.key === 'touchless_enabled' && String(r.value) === '0') touchlessEnabled = false;
+              if (r.key === 'touchless_interval_ms') {
+                const ms = parseInt(r.value, 10);
+                if (Number.isFinite(ms) && ms >= 400 && ms <= 5000) recommendedIntervalMs = ms;
+              }
+            }
+          } catch {}
+        }
+
+        const aiBound = hasWorkersAI(env);
+        return jsonRes({
+          ok: true,
+          hasAI: aiBound,
+          enabled: touchlessEnabled,
+          ready: aiBound && touchlessEnabled,
+          primaryModel: modelChain[0],
+          fallbackModels: modelChain.slice(1),
+          setupHint: aiBound
+            ? undefined
+            : 'Chưa gắn Workers AI binding tên "AI" trong Cloudflare Worker → Settings → Bindings → Add → Workers AI.',
+          limits: {
+            maxImages: MAX_AI_IMAGES,
+            maxImageBytes: MAX_AI_IMAGE_BYTES,
+            maxBodyBytes: MAX_AI_BODY_BYTES,
+            rateLimitPerMin: getAiRateLimit(env),
+            recommendedIntervalMs,
+          },
+          supportedGestures: Object.values(GESTURE_META).map((g) => ({
+            code: g.code,
+            label: g.label,
+            exploreAction: g.exploreAction,
+            viewingAction: g.viewingAction,
+            description: g.description,
+            cooldownMs: g.cooldownMs,
+          })),
+        });
+      }
+
+      // 0D. Nhận diện cử chỉ qua Cloudflare Workers AI (CHỈ gọi khi người dùng bật "Tham quan không chạm")
+      if (request.method === 'POST' && path === '/api/ai/gesture') {
+        if (!hasWorkersAI(env)) {
+          return jsonRes(
+            {
+              ok: false,
+              code: 'AI_NOT_BOUND',
+              error: 'Worker chưa gắn binding Workers AI (tên biến: AI).',
+              setupHint: 'Vào Cloudflare Dashboard → Workers & Pages → Chọn Worker → Settings → Bindings → Add → Workers AI → Variable name: AI → Deploy.',
+            },
+            503
+          );
+        }
+
+        // Kiểm tra nếu Quản trị viên tạm tắt chế độ không chạm
+        if (env.DB) {
+          try {
+            await ensureCoreTables(env.DB);
+            const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = 'touchless_enabled'`).first();
+            if (row && String(row.value) === '0') {
+              return jsonRes(
+                { ok: false, code: 'TOUCHLESS_DISABLED', error: 'Chế độ Tham quan không chạm đang tạm tắt bởi Quản trị viên.' },
+                403
+              );
+            }
+          } catch {}
+        }
+
+        const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        const limit = checkAiRateLimit(ip, getAiRateLimit(env));
+        if (!limit.allowed) {
+          return jsonRes(
+            {
+              ok: false,
+              code: 'RATE_LIMITED',
+              error: `Gửi quá nhanh, vui lòng đợi ${limit.retryAfterSec} giây.`,
+              retryAfterSec: limit.retryAfterSec,
+            },
+            429
+          );
+        }
+
+        const parsed = await parseGestureRequestBody(request);
+        if (parsed.error) {
+          return jsonRes({ ok: false, code: 'INVALID_INPUT', error: parsed.error }, parsed.status || 400);
+        }
+
+        const modelChain = getGestureModelChain(env, parsed.requestedModel);
+        const startMs = Date.now();
+        const errors = [];
+
+        for (const modelId of modelChain) {
+          try {
+            const result = await runGestureModel(env, modelId, parsed);
+            const latencyMs = Date.now() - startMs;
+            return jsonRes(
+              buildGestureActionPayload({
+                gesture: result.gesture,
+                confidence: result.confidence,
+                personVisible: result.personVisible,
+                probabilities: result.probabilities,
+                mode: parsed.mode,
+                hasNearbyExhibit: parsed.hasNearbyExhibit,
+                motionHint: parsed.motionHint,
+                modelUsed: modelId,
+                latencyMs,
+                rawHint: result.rawHint,
+              })
+            );
+          } catch (e) {
+            errors.push(`${modelId}: ${e?.message || String(e)}`);
+          }
+        }
+
+        return jsonRes(
+          {
+            ok: false,
+            code: 'AI_INFERENCE_FAILED',
+            error: 'Không thể nhận diện cử chỉ lúc này từ Cloudflare Workers AI.',
+            details: errors.slice(0, 3),
+          },
+          502
+        );
+      }
+
+      // 1. Kiểm tra sức khỏe hệ thống (giữ nguyên toàn bộ field cũ, chỉ bổ sung thông tin AI)
       if (request.method === 'GET' && path === '/api/health') {
         let exhibitsCount = 0, stationsCount = 0, feedbacksCount = 0;
         let dbReady = false, dbError = null;
@@ -418,12 +1227,14 @@ export default {
             feedbacksCount = fbC?.c ?? 0;
             dbReady = true;
           } catch (e) {
-            dbError = e.message;
+            dbError = e?.message || String(e);
           }
         }
 
         const { baseUrl, secretKey, bucket } = getSupabaseConfig(env);
         const supabaseConfigured = !!(baseUrl && secretKey);
+        const aiBound = hasWorkersAI(env);
+        const modelChain = getGestureModelChain(env);
 
         return jsonRes({
           ok: true,
@@ -440,6 +1251,11 @@ export default {
           supabaseReady: supabaseConfigured,
           storageMode: supabaseConfigured ? `Supabase (${bucket}) + D1 Dự phòng` : 'Cloudflare D1 Media Storage',
           bucket: supabaseConfigured ? bucket : 'Cloudflare D1 Media Storage',
+          hasAI: aiBound,
+          aiReady: aiBound,
+          aiModel: modelChain[0],
+          aiFallbackModels: modelChain.slice(1),
+          touchlessEndpoint: '/api/ai/gesture',
         });
       }
 
@@ -508,7 +1324,7 @@ export default {
         const visitorName = String(b.visitorName || 'Khách tham quan').trim().slice(0, 80) || 'Khách tham quan';
         const rating = Math.max(1, Math.min(5, parseInt(b.rating, 10) || 5));
         const tags = Array.isArray(b.tags)
-          ? b.tags.map(t => String(t).trim()).filter(Boolean).slice(0, 6).join(', ')
+          ? b.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6).join(', ')
           : String(b.tags || '').slice(0, 180);
         const comment = String(b.comment || '').trim().slice(0, 1200);
 
@@ -525,6 +1341,7 @@ export default {
 
       // 3. Đăng nhập Quản trị viên (12 chữ số)
       if (request.method === 'POST' && path === '/api/admin/login') {
+        pruneMapIfLarge(loginAttempts, 500, (rec, now) => rec.lockUntil < now && rec.count === 0);
         const ip = request.headers.get('cf-connecting-ip') || 'unknown';
         const now = Date.now();
         const rec = loginAttempts.get(ip) || { count: 0, lockUntil: 0 };
@@ -544,7 +1361,7 @@ export default {
           return jsonRes({ ok: false, error: 'Máy chủ chưa cài đặt biến ADMIN_PIN.' }, 500);
         }
 
-        if (pin !== String(env.ADMIN_PIN).trim()) {
+        if (!timingSafeEqualStr(pin, String(env.ADMIN_PIN).trim())) {
           rec.count += 1;
           if (rec.count >= 5) {
             rec.lockUntil = now + 3 * 60 * 1000;
@@ -599,6 +1416,7 @@ export default {
           feedbackTotal: fbStats?.total ?? 0,
           feedbackAvg: fbStats?.avg_rating ? Number(Number(fbStats.avg_rating).toFixed(1)) : 5,
           ratingBreakdown: breakdown,
+          hasAI: hasWorkersAI(env),
         });
       }
 
@@ -616,7 +1434,10 @@ export default {
       if (request.method === 'DELETE' && mediaDelMatch) {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
         await ensureCoreTables(env.DB);
-        const fileId = decodeURIComponent(mediaDelMatch[1]).replace(/[^a-zA-Z0-9._-]/g, '');
+        const decodedId = safeDecodeURIComponent(mediaDelMatch[1]);
+        if (decodedId === null) return jsonRes({ ok: false, error: 'Mã file không hợp lệ.' }, 400);
+        const fileId = decodedId.replace(/[^a-zA-Z0-9._-]/g, '');
+        if (!fileId) return jsonRes({ ok: false, error: 'Mã file không hợp lệ.' }, 400);
         await env.DB.batch([
           env.DB.prepare('DELETE FROM media_chunks WHERE file_id = ?').bind(fileId),
           env.DB.prepare('DELETE FROM media_files WHERE id = ?').bind(fileId),
@@ -828,7 +1649,7 @@ export default {
         return jsonRes({ ok: true, remaining: rows.length });
       }
 
-      // 8. Cập nhật Cài đặt (Nhạc nền + Tên HDV + Nội dung Bảng Biển & Lồng kính 3D)
+      // 8. Cập nhật Cài đặt (Nhạc nền + Tên HDV + Nội dung Bảng Biển & Lồng kính 3D + Tùy chọn Không chạm)
       if (request.method === 'PUT' && path === '/api/admin/settings') {
         if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
         await ensureCoreTables(env.DB);
@@ -846,6 +1667,14 @@ export default {
         if (b.boards_json !== undefined) {
           stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('boards_json', ?, CURRENT_TIMESTAMP)`).bind(String(b.boards_json)));
         }
+        if (b.touchless_enabled !== undefined) {
+          const val = (b.touchless_enabled === true || b.touchless_enabled === '1' || b.touchless_enabled === 1) ? '1' : '0';
+          stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('touchless_enabled', ?, CURRENT_TIMESTAMP)`).bind(val));
+        }
+        if (b.touchless_interval_ms !== undefined) {
+          const ms = Math.max(400, Math.min(5000, parseInt(b.touchless_interval_ms, 10) || 900));
+          stmts.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('touchless_interval_ms', ?, CURRENT_TIMESTAMP)`).bind(String(ms)));
+        }
         if (stmts.length > 0) await env.DB.batch(stmts);
         return jsonRes({ ok: true });
       }
@@ -853,7 +1682,7 @@ export default {
       // 8b. Quản trị viên xóa góp ý
       const fbDelMatch = path.match(/^\/api\/admin\/feedback\/(\d+)$/);
       if (request.method === 'DELETE' && fbDelMatch) {
-        if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1 (DB).' }, 500);
+        if (!env.DB) return jsonRes({ ok: false, error: 'Chưa gắn Database D1.' }, 500);
         await ensureCoreTables(env.DB);
         const id = parseInt(fbDelMatch[1], 10);
         await env.DB.prepare('DELETE FROM feedbacks WHERE id = ?').bind(id).run();
@@ -894,7 +1723,7 @@ export default {
             }
             supabaseFailReason = `Supabase HTTP ${sbRes.status}`;
           } catch (e) {
-            supabaseFailReason = e.message;
+            supabaseFailReason = e?.message || String(e);
           }
         }
 
@@ -923,7 +1752,7 @@ export default {
 
       return jsonRes({ ok: false, error: 'Không tìm thấy đường dẫn API.' }, 404);
     } catch (err) {
-      return jsonRes({ ok: false, error: err.message || 'Lỗi máy chủ Worker.' }, 500);
+      return jsonRes({ ok: false, error: err?.message || 'Lỗi máy chủ Worker.' }, 500);
     }
   },
 };
