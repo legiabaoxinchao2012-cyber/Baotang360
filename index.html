@@ -56,6 +56,41 @@
             #exhibit-modal .ex-modal-img-wrap { max-width: 140px !important; }
             #exhibit-modal #modal-visual-img { max-height: 120px !important; }
         }
+        /* === THAM QUAN KHÔNG CHẠM (CAMERA + CLOUDFLARE AI) === */
+        .select-card.selected-emerald { border-color: #34d399; background: linear-gradient(135deg, rgba(6, 95, 70, 0.94), rgba(17, 94, 89, 0.94)); box-shadow: 0 0 18px rgba(52, 211, 153, 0.36); }
+        #btn-touchless-hud.touchless-on { background: linear-gradient(135deg, rgba(6, 95, 70, 0.95), rgba(15, 118, 110, 0.95)); border-color: rgba(110, 231, 183, 0.9); color: #ecfdf5; box-shadow: 0 0 14px rgba(52, 211, 153, 0.45); }
+        #touchless-panel { position: fixed; right: calc(14px + var(--safe-right)); bottom: calc(50px + var(--safe-bottom)); width: 256px; z-index: 60; border-radius: 18px; border: 1px solid rgba(52, 211, 153, 0.48); background: linear-gradient(160deg, rgba(16, 20, 17, 0.93), rgba(18, 11, 8, 0.96)); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(167, 243, 208, 0.16); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: all 0.22s ease; overflow: hidden; }
+        #touchless-panel.is-collapsed { width: auto; max-width: 260px; border-radius: 999px; }
+        #touchless-panel.is-collapsed .tl-body, #touchless-panel.is-collapsed .tl-full-only { display: none !important; }
+        #touchless-panel:not(.is-collapsed) .tl-mini-only { display: none !important; }
+        body.touchless-modal-open #touchless-panel { bottom: calc(12px + var(--safe-bottom)); right: calc(12px + var(--safe-right)); width: 212px; }
+        body.touchless-modal-open #touchless-panel .tl-cam-wrap { height: 96px; }
+        body.touchless-modal-open #touchless-panel .tl-guide-box { display: none !important; }
+        .tl-cam-wrap { position: relative; width: 100%; height: 136px; background: #0d0907; border-radius: 12px; overflow: hidden; border: 1px solid rgba(251, 191, 36, 0.28); }
+        #touchless-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; background: #120c09; }
+        .tl-scan-corners::before, .tl-scan-corners::after { content: ''; position: absolute; width: 18px; height: 18px; border-color: rgba(110, 231, 183, 0.72); pointer-events: none; }
+        .tl-scan-corners::before { top: 6px; left: 6px; border-top: 2px solid; border-left: 2px solid; border-top-left-radius: 5px; }
+        .tl-scan-corners::after { bottom: 6px; right: 6px; border-bottom: 2px solid; border-right: 2px solid; border-bottom-right-radius: 5px; }
+        @keyframes tlPulseRing { 0% { transform: scale(0.92); opacity: 0.9; } 100% { transform: scale(1.18); opacity: 0; } }
+        .tl-clap-flash { animation: tlClapGlow 0.55s ease-out; }
+        @keyframes tlClapGlow { 0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.85), 0 14px 36px rgba(0, 0, 0, 0.6); border-color: #fde047; } 100% { box-shadow: 0 0 0 16px rgba(251, 191, 36, 0), 0 14px 36px rgba(0, 0, 0, 0.6); border-color: rgba(52, 211, 153, 0.48); } }
+        .tl-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+        .tl-dot.ok { background: #34d399; box-shadow: 0 0 8px #34d399; }
+        .tl-dot.busy { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; animation: eqB 0.9s infinite ease-in-out; }
+        .tl-dot.local { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+        .tl-dot.err { background: #f87171; box-shadow: 0 0 8px #f87171; }
+        .tl-ctrl-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(217, 170, 82, 0.28); color: #fef3c7; border-radius: 9px; padding: 4px 7px; font-size: 10.5px; font-weight: 600; transition: all 0.15s ease; }
+        .tl-ctrl-btn:hover { background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.7); }
+        .tl-ctrl-btn.active { background: rgba(16, 185, 129, 0.28); border-color: rgba(110, 231, 183, 0.8); color: #ecfdf5; }
+        #touchless-gesture-banner { position: fixed; top: calc(64px + var(--safe-top)); left: 50%; transform: translateX(-50%); z-index: 65; pointer-events: none; opacity: 0; transition: opacity 0.22s ease, transform 0.22s ease; }
+        #touchless-gesture-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #touchless-gesture-banner.hide { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+        @media (max-width: 820px) {
+            #touchless-panel { top: calc(62px + var(--safe-top)); right: calc(8px + var(--safe-right)); bottom: auto; width: 178px; }
+            #touchless-panel .tl-cam-wrap { height: 96px; }
+            body.touchless-modal-open #touchless-panel { top: auto; bottom: calc(10px + var(--safe-bottom)); right: calc(8px + var(--safe-right)); width: 172px; }
+            body.touchless-modal-open #touchless-panel .tl-cam-wrap { height: 76px; }
+        }
     </style>
 </head>
 <body class="bt-nav-hidden">
@@ -100,6 +135,22 @@
                     <div class="min-w-0"><div class="font-literary font-bold text-xs sm:text-sm text-amber-100">Tự tham quan</div><div class="text-[10px] sm:text-[11px] text-amber-100/70 truncate">Dạo tự do &amp; chạm xem</div></div>
                 </button>
             </div>
+            <div class="pt-0.5 border-t border-amber-400/20">
+                <div class="flex items-center justify-between mb-1 px-0.5">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300/90">Chế độ điều khiển</span>
+                    <span class="text-[10px] text-emerald-300/85">Tùy chọn • Không chạm dùng Camera AI</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="ctrl-normal" onclick="selectEntryControlMode('normal')" class="select-card selected rounded-xl p-2 text-left flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-amber-800/85 border border-amber-300/45 flex items-center justify-center shrink-0 text-sm">🎮</div>
+                        <div class="min-w-0"><div class="font-literary font-bold text-[11px] sm:text-xs text-amber-100 truncate">Tham quan thường</div><div class="text-[10px] text-amber-100/70 truncate">Phím / Chuột / Cảm ứng</div></div>
+                    </button>
+                    <button type="button" id="ctrl-touchless" onclick="selectEntryControlMode('touchless')" class="select-card rounded-xl p-2 text-left flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-800/85 border border-emerald-300/50 flex items-center justify-center shrink-0 text-sm">🖐️</div>
+                        <div class="min-w-0"><div class="font-literary font-bold text-[11px] sm:text-xs text-emerald-100 truncate">Không chạm (AI)</div><div class="text-[10px] text-emerald-100/75 truncate">Camera cử chỉ &amp; vỗ tay</div></div>
+                    </button>
+                </div>
+            </div>
             <button type="button" onclick="enterMuseum()" class="w-full py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-red-800 via-amber-700 to-teal-800 hover:from-red-700 hover:via-amber-600 hover:to-teal-700 text-white font-bold text-xs sm:text-base shadow-xl border border-amber-300/45 transition-all active:scale-[0.99]">
                 ✦ Bước vào Bảo Tàng Văn Học Đồng Nai →
             </button>
@@ -139,6 +190,7 @@
                 <button type="button" onclick="openCharacterSwitcher()" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs shrink-0" title="Đổi Áo dài">👘</button>
                 <button type="button" onclick="openAdminEntry()" id="btn-admin-hud" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs text-amber-200/85 shrink-0" title="Quản trị viên">🔐</button>
             </div>
+            <button type="button" id="btn-touchless-hud" onclick="toggleTouchlessMode()" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-200 border-emerald-400/50 shrink-0 flex items-center gap-1 shadow-lg" title="Bật / Tắt Tham quan không chạm (Camera AI)"><span id="touchless-hud-icon">🖐️</span><span id="touchless-hud-text" class="hidden sm:inline">Không chạm</span></button>
             <button type="button" id="btn-feedback-quick" onclick="openFeedbackModal()" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-300 border-amber-400/50 shrink-0" title="Đánh giá">⭐</button>
             <button type="button" id="btn-hud-tools-toggle" onclick="toggleHudToolbar()" class="heritage-panel heritage-btn px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-100 border-amber-400/60 shrink-0 flex items-center gap-1 shadow-lg" title="Mở / Thu gọn công cụ">
                 <span id="hud-tools-icon">🧰</span><span id="hud-tools-text" class="hidden sm:inline">Công cụ</span>
@@ -210,7 +262,7 @@
                     <button type="button" onclick="closeExhibitModal()" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-900/15 hover:bg-amber-900/25 flex items-center justify-center text-[#451a03] font-bold text-sm">✕</button>
                 </div>
             </div>
-            <div class="flex-1 min-h-0 p-3 sm:p-6 overflow-y-auto literary-scroll space-y-3 sm:space-y-4" style="padding-bottom: calc(14px + var(--safe-bottom));">
+            <div id="exhibit-modal-scroll" class="flex-1 min-h-0 p-3 sm:p-6 overflow-y-auto literary-scroll space-y-3 sm:space-y-4" style="padding-bottom: calc(14px + var(--safe-bottom));">
                 <div id="saban-points-nav" class="hidden">
                     <p class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-900/80 mb-1.5">Các điểm Văn học Chiến khu Đ trên Sa bàn:</p>
                     <div id="saban-chips" class="flex flex-wrap gap-1.5"></div>
@@ -625,6 +677,66 @@
         </div>
     </div>
 
+    <!-- BANNER PHẢN HỒI CỬ CHỈ AI -->
+    <div id="touchless-gesture-banner" class="hide">
+        <div class="heritage-panel rounded-full px-4 py-1.5 border-emerald-400/70 shadow-2xl flex items-center gap-2 text-xs font-bold text-emerald-100">
+            <span id="tl-banner-icon">✨</span>
+            <span id="tl-banner-text">Đang khởi động camera AI...</span>
+        </div>
+    </div>
+
+    <!-- BẢNG CAMERA AI THAM QUAN KHÔNG CHẠM (chỉ hiện khi người dùng bật) -->
+    <aside id="touchless-panel" class="hidden" aria-label="Bảng điều khiển Tham quan không chạm">
+        <div class="px-2.5 py-2 flex items-center justify-between gap-1.5 border-b border-emerald-400/20 bg-black/30">
+            <button type="button" onclick="toggleTouchlessCollapse()" class="flex items-center gap-1.5 min-w-0 text-left flex-1" title="Thu gọn / Mở rộng">
+                <span id="tl-status-dot" class="tl-dot busy"></span>
+                <span class="tl-mini-only text-[11px] font-bold text-emerald-100 truncate" id="tl-mini-label">Không chạm • Sẵn sàng</span>
+                <div class="tl-full-only min-w-0">
+                    <div class="text-[11px] font-bold text-emerald-100 leading-tight truncate">Không chạm (AI)</div>
+                    <div class="text-[9.5px] text-amber-200/80 leading-tight truncate" id="tl-engine-label">Đang kết nối Cloudflare AI...</div>
+                </div>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="toggleTouchlessCollapse()" id="tl-collapse-btn" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-amber-100 flex items-center justify-center" title="Thu gọn / Mở rộng">–</button>
+                <button type="button" onclick="stopTouchlessMode(true)" class="w-6 h-6 rounded-lg bg-red-900/50 hover:bg-red-700/80 text-[11px] text-red-100 flex items-center justify-center" title="Thoát chế độ không chạm">✕</button>
+            </div>
+        </div>
+        <div class="tl-body p-2.5 space-y-2">
+            <div class="tl-cam-wrap tl-scan-corners">
+                <video id="touchless-video" playsinline muted autoplay></video>
+                <div id="tl-cam-overlay" class="absolute inset-0 flex items-center justify-center bg-black/75 text-center px-2 text-[10.5px] text-amber-100 font-medium hidden"></div>
+                <div class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/65 border border-white/15 text-[9.5px] font-bold text-emerald-200 flex items-center gap-1">
+                    <span id="tl-mode-badge">DẠO BẢO TÀNG</span>
+                </div>
+                <div id="tl-fps-badge" class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/65 text-[9px] text-amber-200/90 font-mono">-- ms</div>
+                <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-2 pt-3 pb-1.5">
+                    <div class="flex items-center justify-between gap-1 text-[11px] font-bold text-white">
+                        <span id="tl-gesture-text" class="truncate">✋ Sẵn sàng nhận cử chỉ</span>
+                        <span id="tl-conf-text" class="text-[10px] text-emerald-300 font-mono shrink-0">--</span>
+                    </div>
+                    <div class="h-1 bg-white/15 rounded-full overflow-hidden mt-1">
+                        <div id="tl-conf-bar" class="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-200" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+            <p id="tl-tip-text" class="text-[10px] leading-snug text-amber-100/85 bg-white/5 border border-amber-400/15 rounded-lg px-2 py-1">Đi tại chỗ / qua trái-phải • Lại gần tác phẩm &amp; <strong>vỗ tay</strong> để mở.</p>
+            <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" onclick="toggleTouchlessPause()" id="tl-pause-btn" class="tl-ctrl-btn flex-1">⏸ Tạm dừng</button>
+                <button type="button" onclick="toggleTouchlessMicClap()" id="tl-mic-btn" class="tl-ctrl-btn" title="Nhận diện tiếng vỗ tay nhanh bằng micro">🎤 Vỗ tay</button>
+                <button type="button" onclick="toggleTouchlessGuide()" id="tl-help-btn" class="tl-ctrl-btn" title="Xem bảng cử chỉ">?</button>
+            </div>
+            <div id="tl-guide-box" class="tl-guide-box hidden rounded-lg bg-black/45 border border-emerald-400/20 p-2 space-y-1 text-[10px] text-amber-100/90">
+                <div class="font-bold text-emerald-300 mb-0.5">Bảng cử chỉ điều khiển:</div>
+                <div>• <strong>✋ Dừng tại chỗ</strong>: Giơ lòng bàn tay / đứng yên</div>
+                <div>• <strong>🚶 Đi tới</strong>: Bước tại chỗ / vẫy tay tới</div>
+                <div>• <strong>👈 👉 Trái / Phải</strong>: Chỉ tay hoặc nghiêng người</div>
+                <div>• <strong>👏 Vỗ tay</strong>: Mở tác phẩm (gần) / Thoát (đang xem)</div>
+                <div>• <strong>☝️ Lướt lên</strong>: Vuốt tay lên để cuộn đọc tiếp</div>
+                <div>• <strong>👇 Lướt xuống</strong>: Vuốt tay xuống để xem phần trên</div>
+            </div>
+        </div>
+    </aside>
+
     <!-- ĐIỀU KHIỂN CẢM ỨNG -->
     <div id="joystick-zone"><div id="joystick-knob"></div></div>
     <div id="mobile-actions">
@@ -1020,7 +1132,7 @@
         let googleTtsBlocked = false;
 
         let scene, camera, renderer, clock, maxAnisotropy = 2;
-        let playerGroup, playerParts = {}, selectedGender = 'male', selectedEntryMode = 'guided';
+        let playerGroup, playerParts = {}, selectedGender = 'male', selectedEntryMode = 'guided', selectedControlMode = 'normal';
         let colliders = [], exhibitSpots = [], interactiveMeshes = [], galleryLights = [];
         const exhibitVisualRefs = new Map();
         let ambientLight, sunLight, hemiLight, skylightMat, ambientDustPoints;
@@ -1037,6 +1149,35 @@
         const activeCodes = new Set();
         const keys = { w: false, a: false, s: false, d: false, shift: false, space: false };
         const joystickInput = { x: 0, y: 0, active: false };
+        const touchlessInput = { forward: 0, turn: 0, holdUntil: 0, gesture: 'none' };
+        const touchlessState = {
+            active: false,
+            paused: false,
+            collapsed: false,
+            starting: false,
+            aiAvailable: false,
+            usingLocalFallback: false,
+            intervalMs: 950,
+            lastFrameAt: 0,
+            lastActionAt: 0,
+            lastClapAt: 0,
+            lastScrollAt: 0,
+            inFlight: false,
+            stream: null,
+            micStream: null,
+            audioCtx: null,
+            analyser: null,
+            micTimer: null,
+            micEnabled: true,
+            micCalib: 0,
+            captureTimer: null,
+            frameBuffer: [],
+            prevDiffBuf: null,
+            lastMotionHint: null,
+            lastModel: '',
+            consecutiveErrors: 0,
+            bannerTimer: null
+        };
 
         function makeCanvasTexture(canvas, repeatX = 1, repeatY = 1) {
             const t = new THREE.CanvasTexture(canvas);
@@ -1058,7 +1199,12 @@
             if (visitedExhibits.size >= LITERARY_EXHIBITS.length) document.getElementById('btn-cert-hud')?.classList.remove('hidden');
         }
         function savePassportToStorage() { try { localStorage.setItem(PASSPORT_STORAGE_KEY, JSON.stringify([...visitedExhibits])); } catch {} }
-        function syncBottomEcosystemNav() { document.body.classList.toggle('bt-nav-hidden', !museumStarted || isModalOpen || isZenFullscreen); }
+        function isExhibitModalOpen() { const m = document.getElementById('exhibit-modal'); return !!m && !m.classList.contains('hidden'); }
+        function syncBottomEcosystemNav() {
+            document.body.classList.toggle('bt-nav-hidden', !museumStarted || isModalOpen || isZenFullscreen);
+            document.body.classList.toggle('touchless-modal-open', touchlessState.active && isExhibitModalOpen());
+            updateTouchlessContextUI();
+        }
 
         function enableDragToScroll(el) {
             if (!el || el._dragBound) return;
@@ -1619,6 +1765,11 @@
             document.getElementById('mode-guided').classList.toggle('selected-teal', mode === 'guided');
             document.getElementById('mode-free').classList.toggle('selected', mode === 'free');
         }
+        function selectEntryControlMode(mode) {
+            selectedControlMode = mode === 'touchless' ? 'touchless' : 'normal';
+            document.getElementById('ctrl-normal')?.classList.toggle('selected', selectedControlMode === 'normal');
+            document.getElementById('ctrl-touchless')?.classList.toggle('selected-emerald', selectedControlMode === 'touchless');
+        }
         function logMuseumVisitOnce() {
             try { if (sessionStorage.getItem(VISIT_LOGGED_KEY)) return; sessionStorage.setItem(VISIT_LOGGED_KEY, '1'); fetch(`${API_BASE}/api/visit`, { method: 'POST' }).catch(() => {}); } catch {}
         }
@@ -1634,10 +1785,13 @@
             cameraState.distance = isPortrait ? 6.8 : (IS_TOUCH_OR_MOBILE ? 5.6 : 5.2);
             syncHudToolbarUI(); syncBottomEcosystemNav(); autoStartMusicOnEnter(); logMuseumVisitOnce();
             if (selectedEntryMode === 'guided') startGuidedTour(0); else stopGuidedTour();
+            if (selectedControlMode === 'touchless') startTouchlessMode();
+            else stopTouchlessMode(false);
             window.focus();
         }
         function openCharacterSwitcher() {
             if (isModalOpen) closeExhibitModal();
+            if (touchlessState.active && !touchlessState.paused) { touchlessState.paused = true; syncTouchlessPauseUI(); clearTouchlessMotion(); }
             museumStarted = false; stopAllGuideVoice();
             document.getElementById('character-select-screen').classList.remove('hidden'); syncBottomEcosystemNav();
         }
@@ -2588,6 +2742,18 @@
             const isShift = activeCodes.has('ShiftLeft') || activeCodes.has('ShiftRight') || keys.shift, isSpace = activeCodes.has('Space') || keys.space;
             let mF = (goF ? 1 : 0) - (goB ? 1 : 0), mR = (goR ? 1 : 0) - (goL ? 1 : 0);
             if (joystickInput.active) { mR += joystickInput.x; mF -= joystickInput.y; }
+            const hasManualInput = Math.hypot(mF, mR) > 0.06;
+            if (!hasManualInput && touchlessState.active && !touchlessState.paused) {
+                if (performance.now() < touchlessInput.holdUntil) {
+                    if (touchlessInput.turn !== 0) {
+                        cameraState.yaw -= touchlessInput.turn * dt * 1.15;
+                        mR += touchlessInput.turn * 0.55;
+                    }
+                    if (touchlessInput.forward !== 0) mF += touchlessInput.forward * 0.85;
+                } else {
+                    touchlessInput.forward = 0; touchlessInput.turn = 0; touchlessInput.gesture = 'stop';
+                }
+            }
             const len = Math.hypot(mF, mR);
             if (len > 0.06) {
                 if (guideState.active && guideState.autoFollow) { guideState.autoFollow = false; const btn = document.getElementById('btn-auto-follow'); btn.textContent = '🚶 Tự do'; btn.classList.remove('active'); }
@@ -2722,12 +2888,16 @@
                 const st = TOUR_ITINERARY[guideState.stationIndex];
                 if (st && st.exhibitIdx !== null && st.exhibitIdx !== undefined && LITERARY_EXHIBITS[st.exhibitIdx] && Math.hypot(px - guideState.position.x, pz - guideState.position.z) < 3.6) nearest = LITERARY_EXHIBITS[st.exhibitIdx];
             }
+            const nearestChanged = (currentNearestExhibit?.id ?? null) !== (nearest?.id ?? null);
             currentNearestExhibit = nearest;
+            if (nearestChanged && touchlessState.active) updateTouchlessContextUI();
             const toast = document.getElementById('proximity-toast'), mobileBtn = document.getElementById('mobile-interact-btn');
             if (nearest && !isModalOpen) {
                 if (!guideState.active) {
                     document.getElementById('toast-title').textContent = nearest.title;
-                    document.getElementById('toast-desc').textContent = `${nearest.author} • Chạm hoặc nhấn E`;
+                    document.getElementById('toast-desc').textContent = (touchlessState.active && !touchlessState.paused)
+                        ? `${nearest.author} • Vỗ tay 👏 để mở tác phẩm`
+                        : `${nearest.author} • Chạm hoặc nhấn E`;
                     toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none'); toast.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
                 }
                 if (mobileBtn) mobileBtn.classList.remove('hidden');
@@ -2789,9 +2959,11 @@
                 audioBadge.classList.toggle('hidden', !ex.audioUrl); speakBtn.textContent = ex.audioUrl ? '🎙️ Nghe (Ghi âm)' : '🎙️ Đọc';
                 setModalImageWithFallback(document.getElementById('modal-visual-img'), buildModalCandidateList(ex.portraitUrl, ex.portraitFallbackUrl), ex.author);
             }
+            const sc = document.getElementById('exhibit-modal-scroll'); if (sc) sc.scrollTop = 0;
             document.getElementById('exhibit-modal').classList.remove('hidden');
+            syncBottomEcosystemNav();
         }
-        function closeExhibitModal() { isModalOpen = false; syncBottomEcosystemNav(); stopHumanVoice(); document.getElementById('exhibit-modal').classList.add('hidden'); if (document.activeElement) document.activeElement.blur(); }
+        function closeExhibitModal() { isModalOpen = false; stopHumanVoice(); document.getElementById('exhibit-modal').classList.add('hidden'); syncBottomEcosystemNav(); if (document.activeElement) document.activeElement.blur(); }
 
         function openMapModal() {
             isModalOpen = true; syncBottomEcosystemNav();
@@ -3031,7 +3203,7 @@
             document.getElementById('admin-dashboard-modal').classList.remove('hidden');
             try {
                 const hRes = await fetch(`${API_BASE}/api/health`, { cache: 'no-store' }), h = await hRes.json();
-                if (h.dbReady) setAdminBanner(`✅ Hệ thống sẵn sàng: D1 OK • Kho ảnh/audio: ${h.storageMode || h.bucket}`, 'ok');
+                if (h.dbReady) setAdminBanner(`✅ Hệ thống sẵn sàng: D1 OK • Kho: ${h.storageMode || h.bucket} • AI Không chạm: ${h.hasAI ? 'Sẵn sàng (' + (h.aiModel || 'Workers AI') + ')' : 'Chưa gắn binding AI'}`, 'ok');
                 else setAdminBanner(`⚠️ Kiểm tra D1: ${h.dbError || 'Chưa sẵn sàng'}`, 'error');
             } catch (e) { setAdminBanner(`⚠️ Không kiểm tra được /api/health (${e.message})`, 'error'); }
         }
@@ -3372,6 +3544,530 @@
                 if (showFeedback) showSystemToast('✅ Đã đồng bộ dữ liệu gốc lên D1 thành công!');
             } catch (e) { if (showFeedback) showSystemToast(`❌ ${e.message}`); }
         }
+
+        // =================== MODULE THAM QUAN KHÔNG CHẠM (CLOUDFLARE WORKERS AI) ===================
+        const TL_GESTURE_ICONS = {
+            stop: '✋', walk: '🚶', back: '🔙', left: '👈', right: '👉',
+            clap: '👏', scroll_up: '☝️', scroll_down: '👇', none: '👁️'
+        };
+        const TL_GESTURE_LABELS = {
+            stop: 'Dừng tại chỗ', walk: 'Đi tới', back: 'Lùi lại',
+            left: 'Qua trái', right: 'Qua phải', clap: 'Vỗ tay',
+            scroll_up: 'Lướt lên đọc tiếp', scroll_down: 'Lướt xuống xem lại',
+            none: 'Đang quan sát...'
+        };
+        const tlOffCanvas = document.createElement('canvas');
+        tlOffCanvas.width = 224; tlOffCanvas.height = 168;
+        const tlOffCtx = tlOffCanvas.getContext('2d', { willReadFrequently: true });
+        const tlDiffCanvas = document.createElement('canvas');
+        tlDiffCanvas.width = 64; tlDiffCanvas.height = 48;
+        const tlDiffCtx = tlDiffCanvas.getContext('2d', { willReadFrequently: true });
+
+        function setTouchlessDot(kind) {
+            const dot = document.getElementById('tl-status-dot');
+            if (!dot) return;
+            dot.className = `tl-dot ${kind}`;
+        }
+        function showTouchlessBanner(icon, text, durationMs = 1700) {
+            const el = document.getElementById('touchless-gesture-banner');
+            if (!el) return;
+            document.getElementById('tl-banner-icon').textContent = icon || '✨';
+            document.getElementById('tl-banner-text').textContent = text || '';
+            el.classList.remove('hide'); el.classList.add('show');
+            if (touchlessState.bannerTimer) clearTimeout(touchlessState.bannerTimer);
+            touchlessState.bannerTimer = setTimeout(() => { el.classList.remove('show'); el.classList.add('hide'); }, durationMs);
+        }
+        function clearTouchlessMotion() {
+            touchlessInput.forward = 0; touchlessInput.turn = 0; touchlessInput.holdUntil = 0; touchlessInput.gesture = 'stop';
+        }
+        let lastTouchlessCtxKey = '';
+        function updateTouchlessContextUI() {
+            if (!touchlessState.active) { lastTouchlessCtxKey = ''; return; }
+            const viewing = isExhibitModalOpen();
+            const ctxKey = `${viewing ? 'v' : 'e'}:${currentNearestExhibit?.id ?? 'none'}`;
+            if (ctxKey === lastTouchlessCtxKey) return;
+            lastTouchlessCtxKey = ctxKey;
+            const modeBadge = document.getElementById('tl-mode-badge');
+            const tipEl = document.getElementById('tl-tip-text');
+            if (modeBadge) modeBadge.textContent = viewing ? 'ĐANG XEM TÁC PHẨM' : 'DẠO BẢO TÀNG';
+            if (tipEl) {
+                tipEl.innerHTML = viewing
+                    ? 'Đang xem tác phẩm • <strong>Lướt tay lên</strong> để cuộn đọc tiếp • <strong>Vỗ tay</strong> để thoát.'
+                    : (currentNearestExhibit
+                        ? `Đang gần <strong>${escapeHtml(currentNearestExhibit.title.slice(0, 28))}</strong> • <strong>Vỗ tay 👏</strong> để mở!`
+                        : 'Đi tại chỗ / qua trái-phải • Lại gần tác phẩm &amp; <strong>vỗ tay</strong> để mở.');
+            }
+        }
+        function syncTouchlessHudUI() {
+            const btn = document.getElementById('btn-touchless-hud');
+            const txt = document.getElementById('touchless-hud-text');
+            const panel = document.getElementById('touchless-panel');
+            if (btn) btn.classList.toggle('touchless-on', touchlessState.active);
+            if (txt) txt.textContent = touchlessState.active ? 'Đang bật' : 'Không chạm';
+            if (panel) panel.classList.toggle('hidden', !touchlessState.active);
+            selectEntryControlMode(touchlessState.active ? 'touchless' : 'normal');
+            document.body.classList.toggle('touchless-modal-open', touchlessState.active && isExhibitModalOpen());
+        }
+        function syncTouchlessPauseUI() {
+            const btn = document.getElementById('tl-pause-btn');
+            if (btn) {
+                btn.textContent = touchlessState.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+                btn.classList.toggle('active', touchlessState.paused);
+            }
+            if (touchlessState.paused) {
+                clearTouchlessMotion();
+                document.getElementById('tl-gesture-text').textContent = '⏸ Đang tạm dừng';
+                document.getElementById('tl-mini-label').textContent = 'Không chạm • Tạm dừng';
+                setTouchlessDot('busy');
+            }
+        }
+        function toggleTouchlessCollapse() {
+            touchlessState.collapsed = !touchlessState.collapsed;
+            const p = document.getElementById('touchless-panel');
+            const b = document.getElementById('tl-collapse-btn');
+            if (p) p.classList.toggle('is-collapsed', touchlessState.collapsed);
+            if (b) b.textContent = touchlessState.collapsed ? '+' : '–';
+        }
+        function toggleTouchlessGuide() {
+            const box = document.getElementById('tl-guide-box');
+            const btn = document.getElementById('tl-help-btn');
+            if (!box) return;
+            const hidden = box.classList.toggle('hidden');
+            if (btn) btn.classList.toggle('active', !hidden);
+        }
+        function toggleTouchlessPause() {
+            if (!touchlessState.active) return;
+            touchlessState.paused = !touchlessState.paused;
+            syncTouchlessPauseUI();
+            showSystemToast(touchlessState.paused ? '⏸ Đã tạm dừng nhận diện cử chỉ' : '▶ Đã tiếp tục nhận diện cử chỉ');
+        }
+        function toggleTouchlessMode() {
+            if (touchlessState.active) stopTouchlessMode(true);
+            else startTouchlessMode();
+        }
+        function stopMicClapDetector() {
+            if (touchlessState.micTimer) { clearInterval(touchlessState.micTimer); touchlessState.micTimer = null; }
+            if (touchlessState.micStream) { touchlessState.micStream.getTracks().forEach(t => t.stop()); touchlessState.micStream = null; }
+            if (touchlessState.audioCtx) { touchlessState.audioCtx.close().catch(() => {}); touchlessState.audioCtx = null; }
+            touchlessState.analyser = null;
+        }
+        async function startMicClapDetector() {
+            stopMicClapDetector();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+            const btn = document.getElementById('tl-mic-btn');
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } });
+                if (!touchlessState.active || !touchlessState.micEnabled) { stream.getTracks().forEach(t => t.stop()); return; }
+                touchlessState.micStream = stream;
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                const ctx = new AC();
+                if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+                const src = ctx.createMediaStreamSource(stream);
+                const analyser = ctx.createAnalyser();
+                analyser.fftSize = 512;
+                src.connect(analyser);
+                touchlessState.audioCtx = ctx;
+                touchlessState.analyser = analyser;
+                const data = new Uint8Array(analyser.fftSize);
+                let ambient = 0.03;
+                let prevEnergy = 0;
+                touchlessState.micTimer = setInterval(() => {
+                    if (!touchlessState.active || touchlessState.paused || !touchlessState.micEnabled || document.hidden) return;
+                    analyser.getByteTimeDomainData(data);
+                    let sumSq = 0, peak = 0;
+                    for (let i = 0; i < data.length; i++) {
+                        const v = (data[i] - 128) / 128;
+                        const av = Math.abs(v);
+                        if (av > peak) peak = av;
+                        sumSq += v * v;
+                    }
+                    const rms = Math.sqrt(sumSq / data.length);
+                    const isSpike = peak > 0.42 && rms > Math.max(0.085, ambient * 3.4) && (rms - prevEnergy) > 0.055;
+                    ambient = ambient * 0.96 + rms * 0.04;
+                    prevEnergy = rms;
+                    if (isSpike && (performance.now() - touchlessState.lastClapAt > 1400)) {
+                        handleTouchlessClap('micro');
+                    }
+                }, 45);
+                if (btn) btn.classList.add('active');
+            } catch {
+                touchlessState.micEnabled = false;
+                if (btn) btn.classList.remove('active');
+            }
+        }
+        function toggleTouchlessMicClap() {
+            touchlessState.micEnabled = !touchlessState.micEnabled;
+            const btn = document.getElementById('tl-mic-btn');
+            if (touchlessState.micEnabled && touchlessState.active) {
+                startMicClapDetector();
+                showSystemToast('🎤 Đã bật nhận diện tiếng vỗ tay nhanh');
+            } else {
+                stopMicClapDetector();
+                if (btn) btn.classList.remove('active');
+                showSystemToast('🔇 Đã tắt nhận diện vỗ tay bằng micro');
+            }
+        }
+
+        function flashTouchlessPanel() {
+            const p = document.getElementById('touchless-panel');
+            if (!p) return;
+            p.classList.remove('tl-clap-flash');
+            void p.offsetWidth;
+            p.classList.add('tl-clap-flash');
+        }
+        function handleTouchlessClap(source = 'ai') {
+            const now = performance.now();
+            if (now - touchlessState.lastClapAt < 1300) return;
+            touchlessState.lastClapAt = now;
+            flashTouchlessPanel();
+            clearTouchlessMotion();
+
+            if (isExhibitModalOpen()) {
+                closeExhibitModal();
+                showTouchlessBanner('👏', 'Đã vỗ tay — Thoát tác phẩm để xem tác phẩm khác!', 1900);
+                updateTouchlessGestureUI('clap', 0.92, 'Thoát tác phẩm', source);
+                return;
+            }
+            if (isModalOpen) return;
+            if (currentNearestExhibit) {
+                openNearestExhibit();
+                showTouchlessBanner('👏', `Đã mở: ${currentNearestExhibit.title}`, 2200);
+                updateTouchlessGestureUI('clap', 0.94, 'Mở tác phẩm', source);
+            } else if (guideState.active && TOUR_ITINERARY[guideState.stationIndex]?.exhibitIdx !== null) {
+                openGuideStationExhibit();
+                showTouchlessBanner('👏', 'Đã mở tác phẩm tại chặng HDV hiện tại', 2100);
+                updateTouchlessGestureUI('clap', 0.90, 'Mở tác phẩm HDV', source);
+            } else {
+                showTouchlessBanner('👏', 'Hãy đi lại gần một tác phẩm rồi vỗ tay để mở nhé!', 2000);
+                updateTouchlessGestureUI('clap', 0.85, 'Chưa đứng gần tác phẩm', source);
+            }
+        }
+        function handleTouchlessScroll(gesture, scrollByVal, source = 'ai') {
+            if (!isExhibitModalOpen()) return;
+            const now = performance.now();
+            if (now - touchlessState.lastScrollAt < 380) return;
+            touchlessState.lastScrollAt = now;
+            const sc = document.getElementById('exhibit-modal-scroll');
+            if (!sc) return;
+            const delta = gesture === 'scroll_up' ? Math.abs(scrollByVal || 360) : -Math.abs(scrollByVal || 360);
+            sc.scrollBy({ top: delta, behavior: 'smooth' });
+            flashTouchlessPanel();
+            showTouchlessBanner(TL_GESTURE_ICONS[gesture], gesture === 'scroll_up' ? 'Lướt lên — Cuộn đọc tiếp nội dung' : 'Lướt xuống — Xem lại phần trên', 1200);
+            updateTouchlessGestureUI(gesture, 0.84, TL_GESTURE_LABELS[gesture], source);
+        }
+        function updateTouchlessGestureUI(gesture, confidence, customLabel = '', source = 'ai') {
+            const icon = TL_GESTURE_ICONS[gesture] || '👁️';
+            const label = customLabel || TL_GESTURE_LABELS[gesture] || 'Đang quan sát...';
+            const pct = Math.round(Math.max(0, Math.min(1, Number(confidence) || 0)) * 100);
+            const gEl = document.getElementById('tl-gesture-text');
+            const cEl = document.getElementById('tl-conf-text');
+            const bEl = document.getElementById('tl-conf-bar');
+            const mEl = document.getElementById('tl-mini-label');
+            if (gEl) gEl.textContent = `${icon} ${label}`;
+            if (cEl) cEl.textContent = pct > 0 ? `${pct}%` : '--';
+            if (bEl) bEl.style.width = `${pct}%`;
+            if (mEl) mEl.textContent = `${icon} ${label}${source === 'local' ? ' (nội bộ)' : ''}`;
+            updateTouchlessContextUI();
+        }
+
+        function computeLocalMotionHint(videoEl) {
+            const w = tlDiffCanvas.width, h = tlDiffCanvas.height;
+            tlDiffCtx.save();
+            tlDiffCtx.translate(w, 0);
+            tlDiffCtx.scale(-1, 1);
+            tlDiffCtx.drawImage(videoEl, 0, 0, w, h);
+            tlDiffCtx.restore();
+            const img = tlDiffCtx.getImageData(0, 0, w, h).data;
+            const luma = new Uint8Array(w * h);
+            for (let i = 0, p = 0; i < img.length; i += 4, p++) {
+                luma[p] = (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+            }
+            let hint = { level: 0, dx: 0, dy: 0, audioClap: false, leftEnergy: 0, rightEnergy: 0, topEnergy: 0, bottomEnergy: 0, centerEnergy: 0 };
+            if (touchlessState.prevDiffBuf) {
+                let sum = 0, sumX = 0, sumY = 0, leftE = 0, rightE = 0, topE = 0, botE = 0, midE = 0;
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const idx = y * w + x;
+                        const diff = Math.abs(luma[idx] - touchlessState.prevDiffBuf[idx]);
+                        if (diff > 20) {
+                            sum += diff;
+                            sumX += (x - w / 2) * diff;
+                            sumY += (y - h / 2) * diff;
+                            if (x < w * 0.36) leftE += diff;
+                            else if (x > w * 0.64) rightE += diff;
+                            else midE += diff;
+                            if (y < h * 0.38) topE += diff;
+                            else if (y > h * 0.62) botE += diff;
+                        }
+                    }
+                }
+                const norm = w * h * 18;
+                hint.level = Math.min(1, sum / norm);
+                if (sum > 0) {
+                    hint.dx = Math.max(-1, Math.min(1, (sumX / sum) / (w * 0.35)));
+                    hint.dy = Math.max(-1, Math.min(1, (sumY / sum) / (h * 0.35)));
+                }
+                hint.leftEnergy = leftE; hint.rightEnergy = rightE;
+                hint.topEnergy = topE; hint.bottomEnergy = botE; hint.centerEnergy = midE;
+            }
+            touchlessState.prevDiffBuf = luma;
+            return hint;
+        }
+        function applyLocalMotionFallback(hint) {
+            if (!hint) return;
+            const viewing = isExhibitModalOpen();
+            if (hint.level < 0.04) {
+                if (performance.now() > touchlessInput.holdUntil) {
+                    touchlessInput.forward = 0; touchlessInput.turn = 0;
+                    updateTouchlessGestureUI('stop', 0.65, 'Dừng tại chỗ', 'local');
+                }
+                return;
+            }
+            if (viewing) {
+                if (hint.topEnergy > hint.bottomEnergy * 1.45 && hint.dy < -0.18) {
+                    handleTouchlessScroll('scroll_up', 340, 'local');
+                } else if (hint.bottomEnergy > hint.topEnergy * 1.45 && hint.dy > 0.18) {
+                    handleTouchlessScroll('scroll_down', -340, 'local');
+                } else {
+                    updateTouchlessGestureUI('stop', 0.52, 'Đang xem tác phẩm', 'local');
+                }
+                return;
+            }
+            // Khám phá bảo tàng: dùng vùng chuyển động trái / phải / đi tại chỗ
+            if (hint.leftEnergy > hint.rightEnergy * 1.55 && hint.dx < -0.22) {
+                applyExploreGesture('left', 0.62, 'local');
+            } else if (hint.rightEnergy > hint.leftEnergy * 1.55 && hint.dx > 0.22) {
+                applyExploreGesture('right', 0.62, 'local');
+            } else if (hint.level >= 0.075) {
+                applyExploreGesture('walk', Math.min(0.85, 0.5 + hint.level * 0.5), 'local');
+            }
+        }
+        function applyExploreGesture(gesture, confidence, source = 'ai') {
+            const now = performance.now();
+            const holdMs = Math.max(900, Math.round(touchlessState.intervalMs * 1.35));
+            if (gesture === 'walk') {
+                touchlessInput.forward = 1; touchlessInput.turn = 0; touchlessInput.holdUntil = now + holdMs;
+            } else if (gesture === 'back') {
+                touchlessInput.forward = -0.8; touchlessInput.turn = 0; touchlessInput.holdUntil = now + holdMs;
+            } else if (gesture === 'left') {
+                touchlessInput.forward = 0.25; touchlessInput.turn = -1; touchlessInput.holdUntil = now + holdMs;
+            } else if (gesture === 'right') {
+                touchlessInput.forward = 0.25; touchlessInput.turn = 1; touchlessInput.holdUntil = now + holdMs;
+            } else if (gesture === 'stop') {
+                clearTouchlessMotion();
+            }
+            touchlessInput.gesture = gesture;
+            updateTouchlessGestureUI(gesture, confidence, '', source);
+        }
+
+        function captureMirroredFrameDataUri(videoEl) {
+            const w = tlOffCanvas.width, h = tlOffCanvas.height;
+            tlOffCtx.save();
+            tlOffCtx.translate(w, 0);
+            tlOffCtx.scale(-1, 1);
+            tlOffCtx.drawImage(videoEl, 0, 0, w, h);
+            tlOffCtx.restore();
+            return tlOffCanvas.toDataURL('image/jpeg', 0.62);
+        }
+
+        async function runTouchlessCycle() {
+            if (!touchlessState.active || touchlessState.paused || touchlessState.inFlight || document.hidden) return;
+            const video = document.getElementById('touchless-video');
+            if (!video || video.readyState < 2) return;
+
+            const motionHint = computeLocalMotionHint(video);
+            touchlessState.lastMotionHint = motionHint;
+
+            // Khi đang mở modal khác (Bản đồ, Đố vui, QT...) không tự điều khiển
+            const viewing = isExhibitModalOpen();
+            if (isModalOpen && !viewing) return;
+
+            // Nếu chưa gắn Cloudflare AI hoặc đang fallback nội bộ -> xử lý cục bộ mượt mà
+            if (!touchlessState.aiAvailable || touchlessState.usingLocalFallback) {
+                setTouchlessDot('local');
+                applyLocalMotionFallback(motionHint);
+                return;
+            }
+
+            const frameUri = captureMirroredFrameDataUri(video);
+            touchlessState.frameBuffer.push(frameUri);
+            if (touchlessState.frameBuffer.length > 2) touchlessState.frameBuffer.shift();
+
+            touchlessState.inFlight = true;
+            setTouchlessDot('busy');
+            const t0 = performance.now();
+            try {
+                const res = await fetch(`${API_BASE}/api/ai/gesture`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        images: touchlessState.frameBuffer,
+                        mode: viewing ? 'viewing' : 'explore',
+                        hasNearbyExhibit: !!currentNearestExhibit,
+                        motionHint: {
+                            level: Number(motionHint.level.toFixed(3)),
+                            dx: Number(motionHint.dx.toFixed(3)),
+                            dy: Number(motionHint.dy.toFixed(3)),
+                            audioClap: false
+                        }
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                const ms = Math.round(performance.now() - t0);
+                const fpsEl = document.getElementById('tl-fps-badge');
+                if (fpsEl) fpsEl.textContent = `${data.latencyMs || ms} ms`;
+
+                if (!res.ok || !data.ok) {
+                    touchlessState.consecutiveErrors += 1;
+                    if (res.status === 503 || res.status === 403 || touchlessState.consecutiveErrors >= 3) {
+                        touchlessState.usingLocalFallback = true;
+                        document.getElementById('tl-engine-label').textContent = 'Chế độ nội bộ (AI tạm gián đoạn)';
+                        setTouchlessDot('local');
+                        if (res.status === 503) showSystemToast('ℹ️ Worker chưa gắn binding AI — tạm dùng nhận diện nội bộ + micro vỗ tay');
+                    }
+                    applyLocalMotionFallback(motionHint);
+                    return;
+                }
+
+                touchlessState.consecutiveErrors = 0;
+                touchlessState.lastModel = data.model || 'Cloudflare AI';
+                document.getElementById('tl-engine-label').textContent = `Cloudflare AI • ${touchlessState.lastModel.split('/').pop()}`;
+                setTouchlessDot('ok');
+
+                const gesture = data.gesture || 'none';
+                const conf = Number(data.confidence || 0);
+
+                if (viewing) {
+                    if (data.shouldCloseExhibit || (gesture === 'clap' && conf >= 0.45)) {
+                        handleTouchlessClap('ai');
+                    } else if ((gesture === 'scroll_up' || gesture === 'scroll_down') && conf >= 0.35) {
+                        handleTouchlessScroll(gesture, data.scrollBy, 'ai');
+                    } else {
+                        updateTouchlessGestureUI(gesture === 'none' ? 'stop' : gesture, conf, gesture === 'stop' ? 'Đang đọc...' : '', 'ai');
+                    }
+                } else {
+                    if (gesture === 'clap' && conf >= 0.48) {
+                        handleTouchlessClap('ai');
+                    } else if (['walk', 'back', 'left', 'right', 'stop'].includes(gesture) && conf >= 0.35) {
+                        applyExploreGesture(gesture, conf, 'ai');
+                    } else if (gesture === 'none') {
+                        updateTouchlessGestureUI('none', conf, 'Không thấy cử chỉ rõ', 'ai');
+                    }
+                }
+            } catch {
+                touchlessState.consecutiveErrors += 1;
+                if (touchlessState.consecutiveErrors >= 3) {
+                    touchlessState.usingLocalFallback = true;
+                    document.getElementById('tl-engine-label').textContent = 'Chế độ nội bộ (Mất kết nối AI)';
+                    setTouchlessDot('local');
+                }
+                applyLocalMotionFallback(motionHint);
+            } finally {
+                touchlessState.inFlight = false;
+            }
+        }
+
+        async function startTouchlessMode() {
+            if (touchlessState.starting) return;
+            touchlessState.starting = true;
+            touchlessState.active = true;
+            touchlessState.paused = false;
+            touchlessState.usingLocalFallback = false;
+            touchlessState.consecutiveErrors = 0;
+            touchlessState.frameBuffer = [];
+            touchlessState.prevDiffBuf = null;
+            syncTouchlessHudUI();
+            syncTouchlessPauseUI();
+            setTouchlessDot('busy');
+            const overlay = document.getElementById('tl-cam-overlay');
+            if (overlay) { overlay.textContent = 'Đang mở camera...'; overlay.classList.remove('hidden'); }
+            document.getElementById('tl-engine-label').textContent = 'Đang kiểm tra Cloudflare AI...';
+
+            try {
+                // 1. Xin quyền camera trước (an toàn, không gửi gì khi người dùng chưa bật)
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Trình duyệt không hỗ trợ Camera (cần HTTPS hoặc localhost).');
+                }
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+                    audio: false
+                });
+                if (!touchlessState.active) { stream.getTracks().forEach(t => t.stop()); return; }
+                touchlessState.stream = stream;
+                const video = document.getElementById('touchless-video');
+                video.srcObject = stream;
+                await video.play().catch(() => {});
+                if (overlay) overlay.classList.add('hidden');
+
+                // 2. Kiểm tra trạng thái Worker AI (/api/ai/status)
+                try {
+                    const stRes = await fetch(`${API_BASE}/api/ai/status`, { cache: 'no-store' });
+                    const st = await stRes.json();
+                    touchlessState.aiAvailable = !!(st && st.ok && st.ready);
+                    if (st?.limits?.recommendedIntervalMs) {
+                        touchlessState.intervalMs = Math.max(600, Math.min(2500, Number(st.limits.recommendedIntervalMs) || 950));
+                    }
+                    if (touchlessState.aiAvailable) {
+                        document.getElementById('tl-engine-label').textContent = `Cloudflare AI • ${(st.primaryModel || '').split('/').pop()}`;
+                        setTouchlessDot('ok');
+                    } else {
+                        touchlessState.usingLocalFallback = true;
+                        document.getElementById('tl-engine-label').textContent = 'Nhận diện nội bộ (chưa gắn binding AI)';
+                        setTouchlessDot('local');
+                    }
+                } catch {
+                    touchlessState.aiAvailable = false;
+                    touchlessState.usingLocalFallback = true;
+                    document.getElementById('tl-engine-label').textContent = 'Nhận diện nội bộ + Vỗ tay micro';
+                    setTouchlessDot('local');
+                }
+
+                // 3. Khởi động bộ phát hiện tiếng vỗ tay nhanh (tùy chọn)
+                if (touchlessState.micEnabled) startMicClapDetector();
+
+                // 4. Bắt đầu vòng lặp nhận diện cử chỉ
+                if (touchlessState.captureTimer) clearInterval(touchlessState.captureTimer);
+                touchlessState.captureTimer = setInterval(runTouchlessCycle, touchlessState.intervalMs);
+                updateTouchlessContextUI();
+                showTouchlessBanner('🖐️', 'Đã bật Tham quan không chạm! Vỗ tay 👏 để mở/đóng tác phẩm.', 2600);
+            } catch (err) {
+                setTouchlessDot('err');
+                const msg = err?.name === 'NotAllowedError'
+                    ? 'Bạn chưa cấp quyền Camera. Hãy cho phép Camera để dùng Tham quan không chạm.'
+                    : (err?.message || 'Không mở được Camera.');
+                if (overlay) { overlay.textContent = msg; overlay.classList.remove('hidden'); }
+                showSystemToast(`⚠️ ${msg}`);
+                setTimeout(() => stopTouchlessMode(false), 1800);
+            } finally {
+                touchlessState.starting = false;
+            }
+        }
+
+        function stopTouchlessMode(showToast = false) {
+            touchlessState.active = false;
+            touchlessState.paused = false;
+            touchlessState.inFlight = false;
+            touchlessState.starting = false;
+            clearTouchlessMotion();
+            if (touchlessState.captureTimer) { clearInterval(touchlessState.captureTimer); touchlessState.captureTimer = null; }
+            stopMicClapDetector();
+            if (touchlessState.stream) {
+                touchlessState.stream.getTracks().forEach(t => t.stop());
+                touchlessState.stream = null;
+            }
+            const video = document.getElementById('touchless-video');
+            if (video) video.srcObject = null;
+            touchlessState.frameBuffer = [];
+            touchlessState.prevDiffBuf = null;
+            syncTouchlessHudUI();
+            if (showToast) showSystemToast('🎮 Đã quay về chế độ Tham quan thường');
+        }
+
+        window.addEventListener('beforeunload', () => stopTouchlessMode(false));
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && touchlessState.active) clearTouchlessMotion();
+        });
     </script>
 
 <!-- Thanh điều hướng hệ sinh thái Bảo tàng số -->
